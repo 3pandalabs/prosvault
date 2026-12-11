@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, Hammer, LogOut } from "lucide-react";
+import { ChevronDown, Hammer, LogOut, Shield } from "lucide-react";
 import { useAuth } from "@/lib/session";
 import { Button } from "./ui";
 
@@ -56,6 +56,15 @@ export function Header() {
                     <Link href="/dashboard" className="block px-3 py-2 text-sm hover:bg-bg-subtle" onClick={() => setOpen(false)}>
                       Dashboard
                     </Link>
+                    {me.user.isPlatformAdmin && (
+                      <Link
+                        href="/admin"
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-accent hover:bg-bg-subtle"
+                        onClick={() => setOpen(false)}
+                      >
+                        <Shield className="h-4 w-4" /> Admin
+                      </Link>
+                    )}
                     <button
                       onClick={async () => {
                         setOpen(false);
