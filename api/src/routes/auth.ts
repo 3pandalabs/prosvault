@@ -123,6 +123,13 @@ export async function authRoutes(fastify: FastifyInstance) {
       if (!(await verifySecret(req.body.password, user.passwordHash))) {
         return reply.code(401).send({ error: "invalid_credentials" });
       }
+      // ADMIN_EMAILS bootstrap: a designated email auto-promotes to platform admin
+      // on login (one update, only when not already admin) so the admin surface can
+      // be granted via env with no DB surgery. emailKey is already lowercased.
+      if (!user.isPlatformAdmin && env.ADMIN_EMAILS.includes(emailKey)) {
+        await db.update(users).set({ isPlatformAdmin: true }).where(eq(users.id, user.id));
+        user.isPlatformAdmin = true;
+      }
       return tokens(user);
     },
   );

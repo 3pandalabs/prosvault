@@ -39,9 +39,21 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /conversations/:id/read` (auth, party) `{ seq }` → `{ ok, lastReadSeq }`. Advances the caller's read cursor (monotonic).
 
 ## Admin (`routes/admin.ts`) — platform admins only (`users.isPlatformAdmin`, read from DB; 404 otherwise)
+- **Bootstrap**: set env `ADMIN_EMAILS` (comma-separated, case-insensitive). On the next successful `POST /auth/login`, a user whose email is listed and who isn't already admin is promoted (`users.is_platform_admin = true`, one update) before tokens are issued — grants the admin surface with no DB surgery. Revoke by removing the email (stays admin until the flag is cleared in the DB).
 - `GET /admin/kyc?status=pending|verified|rejected|unverified` → `{ pros: [{ id, businessName, country, city, verification, verifiedAt, createdAt, user:{id,email,displayName}, idProofKey, idProofUrl (presigned GET) }] }`.
 - `POST /admin/pros/:id/verify` → `{ pro }`; sets `verification='verified'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
 - `POST /admin/pros/:id/reject` → `{ pro }`; sets `verification='rejected'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
+- `GET /admin/stats` → platform-wide dashboard aggregates (a few filtered-count queries, no N+1). Shape:
+  - `users`: `{ total (excl. deleted), emailVerified, byCountry:{IN,US}, newLast7d, newLast30d }`
+  - `pros`: `{ total, active, paused, verified, pendingKyc, unverified, byCountry:{IN,US}, withNoLeads (never fanned a lead), newLast7d }`
+  - `requests`: `{ total, byStatus:{open,matched,closed,expired}, byCountry:{IN,US}, newLast7d, newLast30d, openWithNoQuotes }`
+  - `leads`: `{ total, byStatus:{available,unlocked,passed,expired}, unlockRate (unlocked/total) }`
+  - `quotes`: `{ total, byStatus:{sent,accepted,declined,withdrawn}, avgPerRequest (quotes/requests), acceptanceRate (accepted/(sent+accepted), approximate — a quote leaves 'sent' once decided) }`
+  - `reviews`: `{ total, avgStars (platform-wide, 2dp) }`
+  - `conversion`: `{ requestsMatchedRate ((matched + closed-with-hire)/total requests) }`
+  - `money` (populated even when `PAYMENTS_ENABLED=false`): `{ walletBalanceTotalMinor:{IN,US}, topupsCount:{IN,US}, topupsTotalMinor:{IN,US}, gstCollectedMinor:{IN,US} (paid top-ups), leadChargeRevenueMinor:{IN,US} (sum of -amount on wallet_entries kind=lead_charge) }`. All minor units; IN=INR, US=USD.
+  - `topCategories`: `[{ slug, name, count }]` (top 5 by request count); `topCities`: `[{ city, count }]` (top 5)
+  - `recent`: `{ signups:[{displayName,country,createdAt}], requests:[{title,city,status,createdAt}] }` (last 5 each; no PII beyond display name)
 
 ## Requests / jobs (`routes/requests.ts`)
 - `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken? }` → `201 { request, matchedPros }`.
