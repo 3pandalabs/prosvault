@@ -64,6 +64,29 @@ const schema = z.object({
   TURNSTILE_SECRET: optional,
   TURNSTILE_HOSTNAMES: z.string().default("prosvault.3pandalabs.com"),
 
+  // --- Wallet top-up payment gateways (payments/provider.ts) ----------------
+  // All optional: the gateway is only used when PAYMENTS_ENABLED is true AND the
+  // keys for the needed region are set. Any unset -> topupProvider() falls back
+  // to the disabled provider (POST /wallet/topup returns payments_disabled).
+  // IN top-ups go through Razorpay (Orders API + webhook), US through Stripe
+  // (Checkout Session + webhook). Keys live ONLY here; see infra/payments.md.
+  RAZORPAY_KEY_ID: optional,
+  RAZORPAY_KEY_SECRET: optional,
+  RAZORPAY_WEBHOOK_SECRET: optional,
+  STRIPE_SECRET_KEY: optional,
+  STRIPE_WEBHOOK_SECRET: optional,
+
+  // GST invoicing (IN). GST_NUMBER is the platform's own GSTIN, printed on
+  // invoices and required before IN top-ups should be enabled. GST_RATE_BPS is
+  // the tax rate in basis points (1800 = 18%, the default SAC rate for the
+  // online-marketplace service). GST_LEGAL_NAME / GST_ADDRESS are optional
+  // invoice header fields. A top-up charges amount + GST; the pro is credited
+  // the amount and the GST is the platform's tax collected.
+  GST_NUMBER: optional,
+  GST_RATE_BPS: z.coerce.number().int().min(0).max(10_000).default(1800),
+  GST_LEGAL_NAME: optional,
+  GST_ADDRESS: optional,
+
   GIT_COMMIT: optional,
   SOURCE_COMMIT: optional,
 });

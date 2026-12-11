@@ -494,3 +494,65 @@ export const reports = pgTable(
     check("reports_status_valid", sql`${t.status} in ('open','reviewed','dismissed')`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Wallet top-ups (the custodial payment flow, gated by PAYMENTS_ENABLED).
+// A pro funds their lead-credit wallet through Razorpay (IN) / Stripe (US). A row
+// is created `pending` when the intent is made; the gateway webhook flips it to
+// `paid`, assigns a sequential GST invoice number, and credits the wallet via
+// applyWalletDelta(kind="topup") — all in one transaction. amountMinor is the
+// credit value (taxable supply), gstMinor the tax, totalMinor what was charged.
+// ---------------------------------------------------------------------------
+
+export const TOPUP_PROVIDERS = ["razorpay", "stripe"] as const;
+export const TOPUP_STATUSES = ["pending", "paid", "failed"] as const;
+
+export const walletTopups = pgTable(
+  "wallet_topups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    country: text("country", { enum: COUNTRY_VALUES }).notNull(),
+    provider: text("provider", { enum: TOPUP_PROVIDERS }).notNull(),
+    // Gateway order / checkout-session id, used to correlate the webhook.
+    providerRef: text("provider_ref"),
+    // Credits granted on success (taxable supply value), minor units.
+    amountMinor: minor("amount_minor").notNull(),
+    // GST charged on top, minor units.
+    gstMinor: minor("gst_minor").notNull().default(0),
+    // What the gateway collected (amountMinor + gstMinor), minor units.
+    totalMinor: minor("total_minor").notNull(),
+    // GST rate snapshot (basis points) applied at creation.
+    gstRateBps: integer("gst_rate_bps").notNull().default(0),
+    status: text("status", { enum: TOPUP_STATUSES }).notNull().default("pending"),
+    // Assigned only when paid: sequential GST invoice number + its financial year.
+    invoiceNumber: text("invoice_number"),
+    invoiceFy: text("invoice_fy"),
+    paidAt: ts("paid_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("wallet_topups_pro").on(t.proId, t.createdAt),
+    uniqueIndex("wallet_topups_provider_ref").on(t.provider, t.providerRef),
+    uniqueIndex("wallet_topups_invoice").on(t.invoiceNumber),
+    check("wallet_topups_country", sql`${t.country} in ('IN','US')`),
+    check("wallet_topups_provider", sql`${t.provider} in ('razorpay','stripe')`),
+    check("wallet_topups_status", sql`${t.status} in ('pending','paid','failed')`),
+    check("wallet_topups_amount_nonneg", sql`${t.amountMinor} >= 0 and ${t.gstMinor} >= 0 and ${t.totalMinor} >= 0`),
+  ],
+);
+
+// Per-financial-year sequential counter for GST invoice numbers. IN GST rules
+// require gap-free sequential numbering within a financial year. Incremented
+// atomically (INSERT ... ON CONFLICT DO UPDATE ... RETURNING) inside the same
+// transaction that marks a top-up paid, so numbers are assigned in order.
+export const invoiceCounters = pgTable("invoice_counters", {
+  // Financial year, "YYYY-YY" (e.g. 2026-27).
+  fy: text("fy").primaryKey(),
+  // Last invoice sequence number issued for this FY (1-based once used).
+  seq: integer("seq").notNull().default(0),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});

@@ -19,6 +19,7 @@ import { reviewRoutes } from "./routes/reviews.js";
 import { uploadRoutes } from "./routes/uploads.js";
 import { userRoutes } from "./routes/users.js";
 import { walletRoutes } from "./routes/wallet.js";
+import { webhookRoutes } from "./routes/webhooks.js";
 
 const app = Fastify({
   // Paths only: query strings (search terms) never reach the logs.
@@ -65,6 +66,7 @@ await app.register(leadRoutes);
 await app.register(quoteRoutes);
 await app.register(reviewRoutes);
 await app.register(walletRoutes);
+await app.register(webhookRoutes);
 await app.register(uploadRoutes);
 await app.register(chatRoutes);
 await app.register(adminRoutes);
