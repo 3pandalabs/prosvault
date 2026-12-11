@@ -5,8 +5,10 @@ import { authPlugin } from "./auth/plugin.js";
 import { env } from "./env.js";
 import { DomainError } from "./lib/errors.js";
 import { loggerOptions } from "./lib/logRedact.js";
+import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { categoryRoutes } from "./routes/categories.js";
+import { chatRoutes } from "./routes/chat.js";
 import { contactRoutes } from "./routes/contact.js";
 import { leadRoutes } from "./routes/leads.js";
 import { metricsRoutes } from "./routes/metrics.js";
@@ -14,6 +16,7 @@ import { proRoutes } from "./routes/pros.js";
 import { quoteRoutes } from "./routes/quotes.js";
 import { requestRoutes } from "./routes/requests.js";
 import { reviewRoutes } from "./routes/reviews.js";
+import { uploadRoutes } from "./routes/uploads.js";
 import { userRoutes } from "./routes/users.js";
 import { walletRoutes } from "./routes/wallet.js";
 
@@ -62,6 +65,9 @@ await app.register(leadRoutes);
 await app.register(quoteRoutes);
 await app.register(reviewRoutes);
 await app.register(walletRoutes);
+await app.register(uploadRoutes);
+await app.register(chatRoutes);
+await app.register(adminRoutes);
 await app.register(contactRoutes);
 await app.register(metricsRoutes);
 

@@ -2,10 +2,11 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, MessageCircle } from "lucide-react";
 import { api, errorMessage, type QuoteOnRequest, type ServiceRequest } from "@/lib/api";
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
+import { Chat } from "@/components/Chat";
 import { Alert, Badge, Button, Card, Field, Select, Spinner, Stars, Textarea } from "@/components/ui";
 
 export default function RequestDetailPage() {
@@ -20,6 +21,9 @@ export default function RequestDetailPage() {
   const [stars, setStars] = useState(5);
   const [comment, setComment] = useState("");
   const [reviewed, setReviewed] = useState(false);
+
+  // open chat with a specific quoting pro
+  const [chatWith, setChatWith] = useState<{ proId: string; name: string } | null>(null);
 
   useEffect(() => {
     if (!loading && !me) router.replace(`/login?next=/dashboard/requests/${id}`);
@@ -107,16 +111,21 @@ export default function RequestDetailPage() {
                 </div>
               </div>
               {q.message && <p className="mt-2 text-sm">{q.message}</p>}
-              {q.status === "sent" && r.status !== "closed" && (
-                <div className="mt-3 flex gap-2">
-                  <Button size="sm" loading={working} onClick={() => act(() => api.acceptQuote(q.id))}>
-                    Accept & hire
-                  </Button>
-                  <Button size="sm" variant="outline" loading={working} onClick={() => act(() => api.declineQuote(q.id))}>
-                    Decline
-                  </Button>
-                </div>
-              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {q.status === "sent" && r.status !== "closed" && (
+                  <>
+                    <Button size="sm" loading={working} onClick={() => act(() => api.acceptQuote(q.id))}>
+                      Accept & hire
+                    </Button>
+                    <Button size="sm" variant="outline" loading={working} onClick={() => act(() => api.declineQuote(q.id))}>
+                      Decline
+                    </Button>
+                  </>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setChatWith({ proId: q.proId, name: q.businessName })}>
+                  <MessageCircle className="h-4 w-4" /> Message
+                </Button>
+              </div>
             </Card>
           ))}
         </div>
@@ -157,6 +166,10 @@ export default function RequestDetailPage() {
             </Card>
           )}
         </section>
+      )}
+
+      {chatWith && (
+        <Chat requestId={r.id} proId={chatWith.proId} title={chatWith.name} onClose={() => setChatWith(null)} />
       )}
     </main>
   );

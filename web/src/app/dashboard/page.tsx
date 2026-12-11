@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Briefcase, Inbox, PlusCircle, Receipt, Wallet } from "lucide-react";
+import { Briefcase, Inbox, MessageCircle, PlusCircle, Receipt, ShieldCheck, Wallet } from "lucide-react";
 import { api, type ServiceRequest } from "@/lib/api";
 import { useAuth } from "@/lib/session";
 import { Badge, Button, Card, Spinner } from "@/components/ui";
@@ -34,11 +34,18 @@ export default function DashboardPage() {
     <main className="mx-auto max-w-5xl px-4 py-10">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <Link href="/post">
-          <Button>
-            <PlusCircle className="h-4 w-4" /> Post a job
-          </Button>
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/dashboard/messages">
+            <Button variant="outline">
+              <MessageCircle className="h-4 w-4" /> Messages
+            </Button>
+          </Link>
+          <Link href="/post">
+            <Button>
+              <PlusCircle className="h-4 w-4" /> Post a job
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Pro area */}
@@ -60,6 +67,11 @@ export default function DashboardPage() {
                 <Link href="/dashboard/quotes">
                   <Button variant="outline" size="sm">
                     <Receipt className="h-4 w-4" /> My quotes
+                  </Button>
+                </Link>
+                <Link href="/pro/verify">
+                  <Button variant="outline" size="sm">
+                    <ShieldCheck className="h-4 w-4" /> Get verified
                   </Button>
                 </Link>
                 <Link href="/wallet">

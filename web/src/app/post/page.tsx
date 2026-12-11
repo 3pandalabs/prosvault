@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { api, type Category, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/session";
+import { ImageUploader } from "@/components/ImageUploader";
 import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
 import { Alert, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
 
@@ -24,6 +25,7 @@ function PostForm() {
   const [budgetMax, setBudgetMax] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [photoKeys, setPhotoKeys] = useState<string[]>([]);
   const [token, setToken] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +88,7 @@ function PostForm() {
         timing,
         budgetMinMinor: min,
         budgetMaxMinor: max,
+        photoKeys,
         contactName,
         contactPhone,
         turnstileToken: token || undefined,
@@ -175,6 +178,14 @@ function PostForm() {
           <Field label="Details" htmlFor="desc">
             <Textarea id="desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} placeholder="What needs doing? Any specifics a pro should know?" />
           </Field>
+          <ImageUploader
+            purpose="job"
+            value={photoKeys}
+            onChange={setPhotoKeys}
+            max={6}
+            label="Photos (optional)"
+            hint="Add photos of the job so pros can quote more accurately."
+          />
           <div className="grid grid-cols-2 gap-3">
             <Field label="City" htmlFor="city">
               <Input id="city" value={city} onChange={(e) => setCity(e.target.value)} required />

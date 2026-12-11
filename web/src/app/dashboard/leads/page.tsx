@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Phone, User as UserIcon } from "lucide-react";
+import { MessageCircle, Phone, User as UserIcon } from "lucide-react";
 import { api, errorMessage, type Lead, type MyLeads } from "@/lib/api";
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
+import { Chat } from "@/components/Chat";
 import { Alert, Badge, Button, Card, Field, Input, Spinner, Textarea } from "@/components/ui";
 
 export default function LeadsPage() {
@@ -77,6 +78,7 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [message, setMessage] = useState("");
+  const [chatOpen, setChatOpen] = useState(false);
 
   const unlocked = lead.status === "unlocked" || !!contact;
 
@@ -166,6 +168,9 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
               <a href={`tel:${contact.phone}`} className="flex items-center gap-1 text-accent-strong hover:underline">
                 <Phone className="h-4 w-4" /> {contact.phone}
               </a>
+              <button type="button" onClick={() => setChatOpen(true)} className="flex items-center gap-1 text-accent-strong hover:underline">
+                <MessageCircle className="h-4 w-4" /> Message
+              </button>
             </p>
           )}
           {quoted ? (
@@ -191,6 +196,9 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
             </form>
           )}
         </div>
+      )}
+      {chatOpen && (
+        <Chat requestId={r.id} title={contact?.name ?? "Customer"} onClose={() => setChatOpen(false)} />
       )}
     </Card>
   );

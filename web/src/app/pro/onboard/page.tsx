@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Category, errorMessage, type UsRail } from "@/lib/api";
 import { useAuth } from "@/lib/session";
+import { ImageUploader } from "@/components/ImageUploader";
 import { Alert, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
 
 const RAILS: UsRail[] = ["venmo", "zelle", "cashapp", "paypal"];
@@ -19,6 +20,8 @@ export default function OnboardPage() {
   const [city, setCity] = useState("");
   const [serviceAreas, setServiceAreas] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [photoKeys, setPhotoKeys] = useState<string[]>([]);
+  const [idProofKeys, setIdProofKeys] = useState<string[]>([]);
   const [payUpiVpa, setPayUpiVpa] = useState("");
   const [payRail, setPayRail] = useState<UsRail>("venmo");
   const [payHandle, setPayHandle] = useState("");
@@ -91,8 +94,11 @@ export default function OnboardPage() {
           .map((s) => s.trim())
           .filter(Boolean),
         categoryIds: [...picked],
+        photoKeys,
         ...payout,
       });
+      // Optional: if they attached an ID, submit it for verification now.
+      if (idProofKeys[0]) await api.submitKyc(idProofKeys[0]).catch(() => {});
       await refresh();
       router.push("/dashboard/leads");
     } catch (e) {
@@ -142,6 +148,24 @@ export default function OnboardPage() {
               ))}
             </div>
           </div>
+
+          <ImageUploader
+            purpose="portfolio"
+            value={photoKeys}
+            onChange={setPhotoKeys}
+            max={8}
+            label="Portfolio photos"
+            hint="Optional. Show off past work — these appear on your public profile."
+          />
+
+          <ImageUploader
+            purpose="kyc"
+            value={idProofKeys}
+            onChange={setIdProofKeys}
+            max={1}
+            label="ID verification (optional)"
+            hint="Upload a government ID (image or PDF) to get a Verified badge. Only our team can see it."
+          />
 
           <p className="mb-1.5 text-sm font-medium">How customers pay you</p>
           <p className="mb-2 text-xs text-fg-muted">

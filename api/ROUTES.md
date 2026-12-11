@@ -21,8 +21,25 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /pros` (auth, email-verified) `{ businessName, bio?, city, serviceAreas[], categoryIds[], payUpiVpa?|payRail?+payHandle?, baseLat?, baseLng?, serviceRadiusKm? }` → `201 { pro }` (owner view). One per user (409 `pro_profile_exists`).
 - `GET /pros/me` (auth) → `{ pro }` (owner view: + payout, wallet, verification).
 - `PATCH /pros/me` (auth) same fields optional (+ `status`) → `{ pro }`.
+- `POST /pros/me/kyc` (auth=pro) `{ idProofKey }` (an `/uploads/presign` purpose=kyc key the caller owns) → `{ pro }`; sets `verification='pending'`, stores the key. `400 invalid_id_proof_key`, `409 already_verified`.
 - `GET /pros?country=IN|US&category=&city=&q=&verifiedOnly=&limit=&offset=` (public) → `{ pros: [public view] }`.
 - `GET /pros/:id` (public) → `{ pro, reviews[] }`.
+
+## Uploads (R2, no-custody) (`routes/uploads.ts`)
+- `POST /uploads/presign` (auth) `{ purpose: portfolio|job|kyc, contentType, ext? }` → `{ key, uploadUrl }`. Image types only (jpeg/png/webp); kyc also allows application/pdf (`400 unsupported_content_type`). Key is `<purpose>/<userId>/<uuid>.<ext>`; browser PUTs the bytes to `uploadUrl` (~5-min expiry).
+- `GET /uploads/url?key=` (auth) → `{ url }` presigned GET (~10-min). Only for keys the caller is entitled to: portfolio keys are public; any other key requires the caller to own the key's `<userId>` segment (`403 not_entitled`).
+
+## Chat (`routes/chat.ts`)
+- `POST /requests/:id/conversation` (auth) body `{ proId? }` → `201 { conversation }`. Starts/returns the thread between the request's customer and a pro that has an **unlocked** lead on it. Pro caller: proId resolved from their profile. Customer caller (owns request): must pass `proId`. `409 unlock_lead_first`, `404 request|pro`.
+- `GET /conversations` (auth) → `{ conversations: [{ id, requestId, proId, role, requestTitle, requestStatus, counterpartyName, lastMessage: {body,seq,fromMe}|null, unreadCount, lastMessageAt, myLastReadSeq }] }`.
+- `GET /conversations/:id/messages?after=<seq>` (auth, party) → `{ messages: [{ id, seq, fromMe, body, createdAt }] (ascending), myLastReadSeq }`. `404 conversation` if not a party.
+- `POST /conversations/:id/messages` (auth, party) `{ body(1-2000) }` → `201 { message }`. Appends (immutable), bumps `lastMessageAt`, advances the sender's read cursor. `404` if not a party.
+- `POST /conversations/:id/read` (auth, party) `{ seq }` → `{ ok, lastReadSeq }`. Advances the caller's read cursor (monotonic).
+
+## Admin (`routes/admin.ts`) — platform admins only (`users.isPlatformAdmin`, read from DB; 404 otherwise)
+- `GET /admin/kyc?status=pending|verified|rejected|unverified` → `{ pros: [{ id, businessName, country, city, verification, verifiedAt, createdAt, user:{id,email,displayName}, idProofKey, idProofUrl (presigned GET) }] }`.
+- `POST /admin/pros/:id/verify` → `{ pro }`; sets `verification='verified'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
+- `POST /admin/pros/:id/reject` → `{ pro }`; sets `verification='rejected'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
 
 ## Requests / jobs (`routes/requests.ts`)
 - `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken? }` → `201 { request, matchedPros }`.

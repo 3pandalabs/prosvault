@@ -168,6 +168,26 @@ export async function proRoutes(fastify: FastifyInstance) {
     },
   );
 
+  // Submit (or resubmit) for KYC verification. `idProofKey` must be a kyc-purpose
+  // R2 key the caller owns (kyc/<userId>/...), uploaded via /uploads/presign.
+  // Flips the badge to `pending` for a platform admin to review.
+  app.post(
+    "/pros/me/kyc",
+    { preHandler: requireAuth, schema: { body: z.object({ idProofKey: z.string().trim().min(1).max(300) }) } },
+    async (req) => {
+      const pro = await proByUser(req.userId!);
+      if (!pro) throw notFound("pro_profile");
+      if (!req.body.idProofKey.startsWith(`kyc/${req.userId}/`)) throw invalid("invalid_id_proof_key");
+      if (pro.verification === "verified") throw conflict("already_verified");
+      const [updated] = await db
+        .update(proProfiles)
+        .set({ verification: "pending", idProofKey: req.body.idProofKey, verifiedAt: null, updatedAt: sql`now()` })
+        .where(eq(proProfiles.id, pro.id))
+        .returning();
+      return { pro: proOwnerView(updated, await categoriesOfPro(pro.id)) };
+    },
+  );
+
   // Public browse. Filter by country (required), category slug, city, free text.
   app.get(
     "/pros",

@@ -131,6 +131,25 @@ export type WalletView = {
   entries: { id: number; kind: string; amountMinor: number; balanceAfterMinor: number; note: string | null; createdAt: string }[];
 };
 
+export type UploadPurpose = "portfolio" | "job" | "kyc";
+export type Presign = { key: string; uploadUrl: string };
+
+export type ChatMessage = { id: string; seq: number; fromMe: boolean; body: string; createdAt: string };
+export type ConversationSummary = {
+  id: string;
+  requestId: string;
+  proId: string;
+  role: "customer" | "pro";
+  lastMessageAt: string | null;
+  createdAt: string;
+  myLastReadSeq: number;
+  requestTitle?: string;
+  requestStatus?: RequestStatus;
+  counterpartyName?: string;
+  unreadCount?: number;
+  lastMessage?: { body: string; seq: number; fromMe: boolean } | null;
+};
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -233,6 +252,11 @@ const MESSAGE_COPY: Record<string, string> = {
   unlock_lead_first: "Unlock this lead before sending a quote.",
   already_quoted: "You've already quoted on this job.",
   request_not_open: "This job is no longer taking quotes.",
+  unsupported_content_type: "That file type isn't supported. Use a JPG, PNG or WebP image.",
+  invalid_id_proof_key: "Couldn't attach that file. Please upload your ID again.",
+  already_verified: "Your account is already verified.",
+  cannot_message_self: "You can't message yourself.",
+  not_entitled: "You don't have access to that file.",
 };
 
 // --- typed endpoints -------------------------------------------------------
@@ -290,6 +314,22 @@ export const api = {
   // wallet
   wallet: () => request<WalletView>("/wallet"),
   topup: (amountMinor: number) => request<{ intent: unknown }>("/wallet/topup", { body: { amountMinor } }),
+
+  // uploads (R2, no-custody)
+  presign: (b: { purpose: UploadPurpose; contentType: string; ext?: string }) => request<Presign>("/uploads/presign", { body: b }),
+  mediaUrl: (key: string) => request<{ url: string }>(`/uploads/url?${qs({ key })}`),
+
+  // kyc
+  submitKyc: (idProofKey: string) => request<{ pro: ProOwn }>("/pros/me/kyc", { body: { idProofKey } }),
+
+  // chat
+  startConversation: (requestId: string, proId?: string) =>
+    request<{ conversation: ConversationSummary }>(`/requests/${requestId}/conversation`, { body: proId ? { proId } : {} }),
+  conversations: () => request<{ conversations: ConversationSummary[] }>("/conversations"),
+  conversationMessages: (id: string, after?: number) =>
+    request<{ messages: ChatMessage[]; myLastReadSeq: number }>(`/conversations/${id}/messages${after !== undefined ? `?after=${after}` : ""}`),
+  sendMessage: (id: string, body: string) => request<{ message: ChatMessage }>(`/conversations/${id}/messages`, { body: { body } }),
+  markConversationRead: (id: string, seq: number) => request<{ ok: boolean; lastReadSeq: number }>(`/conversations/${id}/read`, { body: { seq } }),
 
   // contact
   contact: (b: { name: string; email: string; message: string }) => request<{ ok: boolean }>("/contact", { body: b, auth: false }),

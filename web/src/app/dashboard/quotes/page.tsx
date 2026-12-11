@@ -2,9 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { MessageCircle } from "lucide-react";
 import { api, errorMessage, type Quote } from "@/lib/api";
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
+import { Chat } from "@/components/Chat";
 import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
 
 const TONE: Record<string, "neutral" | "accent" | "green" | "red"> = {
@@ -20,6 +22,7 @@ export default function MyQuotesPage() {
   const [quotes, setQuotes] = useState<Quote[] | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [chat, setChat] = useState<{ requestId: string; title: string } | null>(null);
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login?next=/dashboard/quotes");
@@ -62,30 +65,37 @@ export default function MyQuotesPage() {
                   {new Date(q.createdAt).toLocaleDateString()}
                 </p>
               </div>
-              {q.status === "sent" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={busy === q.id}
-                  onClick={async () => {
-                    setBusy(q.id);
-                    try {
-                      await api.withdrawQuote(q.id);
-                      load();
-                    } catch (e) {
-                      setErr(errorMessage(e));
-                    } finally {
-                      setBusy("");
-                    }
-                  }}
-                >
-                  Withdraw
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setChat({ requestId: q.requestId, title: q.requestTitle ?? "Job" })}>
+                  <MessageCircle className="h-4 w-4" /> Message
                 </Button>
-              )}
+                {q.status === "sent" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={busy === q.id}
+                    onClick={async () => {
+                      setBusy(q.id);
+                      try {
+                        await api.withdrawQuote(q.id);
+                        load();
+                      } catch (e) {
+                        setErr(errorMessage(e));
+                      } finally {
+                        setBusy("");
+                      }
+                    }}
+                  >
+                    Withdraw
+                  </Button>
+                )}
+              </div>
             </Card>
           ))}
         </div>
       )}
+
+      {chat && <Chat requestId={chat.requestId} title={chat.title} onClose={() => setChat(null)} />}
     </main>
   );
 }
