@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { BadgeCheck, MapPin } from "lucide-react";
 import { api, type Pro, type Review } from "@/lib/api";
 import { Alert, Badge, Button, Card, Spinner, Stars } from "@/components/ui";
+import { ProPhoto } from "@/components/ProPhoto";
 
 export default function ProProfilePage() {
   const id = String(useParams().id);
@@ -64,6 +65,23 @@ export default function ProProfilePage() {
           <p className="mt-3 text-sm text-fg-muted">Serves: {pro.serviceAreas.join(", ")}</p>
         )}
       </Card>
+
+      {pro.photoKeys.length > 0 && (
+        <>
+          <h2 className="mb-3 mt-8 text-lg font-semibold">Work gallery</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {pro.photoKeys.map((key) => (
+              <div key={key} className="aspect-square overflow-hidden rounded-lg bg-bg-subtle">
+                <ProPhoto
+                  photoKey={key}
+                  alt={`${pro.businessName} work sample`}
+                  className="h-full w-full max-w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Reviews</h2>
       {reviews.length === 0 ? (

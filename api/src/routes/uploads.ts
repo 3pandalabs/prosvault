@@ -79,4 +79,22 @@ export async function uploadRoutes(fastify: FastifyInstance) {
       return { url };
     },
   );
+
+  // Public (no auth) image server for PORTFOLIO keys only. Portfolio photos are
+  // inherently public — they are shown on public pro profiles and browse cards,
+  // which can be viewed logged-out, so the authed GET above can't serve them.
+  // We 302-redirect to a freshly presigned GET so it drops straight into an
+  // `<img src>`. Only `portfolio/<userId>/...` keys are allowed; job/kyc keys
+  // are rejected so nothing private ever leaks through this route.
+  app.get(
+    "/uploads/public",
+    { schema: { querystring: z.object({ key: z.string().trim().min(1).max(300) }) } },
+    async (req, reply) => {
+      const { key } = req.query;
+      const [purpose, ownerId] = key.split("/");
+      if (purpose !== "portfolio" || !ownerId) throw forbidden("not_entitled");
+      const url = await presignGet(key);
+      return reply.redirect(url, 302);
+    },
+  );
 }
