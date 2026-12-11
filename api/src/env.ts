@@ -57,6 +57,11 @@ const schema = z.object({
   // Only with it is X-Client-IP trusted for rate-limit keys. Optional.
   INTERNAL_SHARED_SECRET: optional,
 
+  // Comma-separated emails that auto-promote to platform admin on next login
+  // (bootstrap: grant yourself the admin surface via env, no DB surgery).
+  // Case-insensitive; unset -> no auto-promotion. See api/ROUTES.md.
+  ADMIN_EMAILS: optional,
+
   // Cloudflare Turnstile bot check (lib/turnstile.ts). Optional, like the mailer:
   // unset TURNSTILE_SECRET -> the check is disabled and signup/post-a-job behave
   // exactly as before. When set, those requests must carry a token that
@@ -102,6 +107,8 @@ const e = parsed.data;
 export const env = {
   ...e,
   CORS_ORIGINS: [e.WEB_ORIGIN, ...e.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)],
+  // Normalised to a lowercased list for a case-insensitive membership check at login.
+  ADMIN_EMAILS: e.ADMIN_EMAILS.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // Coolify injects SOURCE_COMMIT at runtime; GIT_COMMIT is a manual override.
   GIT_COMMIT: e.SOURCE_COMMIT || e.GIT_COMMIT || "unknown",
 };

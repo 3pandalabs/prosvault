@@ -30,6 +30,63 @@ export function adminKyc(status: KycVerification) {
   return request<AdminKycResponse>(`/admin/kyc?status=${status}`);
 }
 
+// GET /admin/stats — platform-wide dashboard aggregates. Money is integer minor
+// units split by currency (IN=INR, US=USD); rates are fractions in [0,1].
+type ByCountry = { IN: number; US: number };
+
+export type AdminStats = {
+  users: { total: number; emailVerified: number; byCountry: ByCountry; newLast7d: number; newLast30d: number };
+  pros: {
+    total: number;
+    active: number;
+    paused: number;
+    verified: number;
+    pendingKyc: number;
+    unverified: number;
+    byCountry: ByCountry;
+    withNoLeads: number;
+    newLast7d: number;
+  };
+  requests: {
+    total: number;
+    byStatus: { open: number; matched: number; closed: number; expired: number };
+    byCountry: ByCountry;
+    newLast7d: number;
+    newLast30d: number;
+    openWithNoQuotes: number;
+  };
+  leads: {
+    total: number;
+    byStatus: { available: number; unlocked: number; passed: number; expired: number };
+    unlockRate: number;
+  };
+  quotes: {
+    total: number;
+    byStatus: { sent: number; accepted: number; declined: number; withdrawn: number };
+    avgPerRequest: number;
+    acceptanceRate: number;
+  };
+  reviews: { total: number; avgStars: number };
+  conversion: { requestsMatchedRate: number };
+  money: {
+    walletBalanceTotalMinor: ByCountry;
+    topupsCount: ByCountry;
+    topupsTotalMinor: ByCountry;
+    gstCollectedMinor: ByCountry;
+    leadChargeRevenueMinor: ByCountry;
+  };
+  topCategories: { slug: string; name: string; count: number }[];
+  topCities: { city: string; count: number }[];
+  recent: {
+    signups: { displayName: string; country: Country; createdAt: string }[];
+    requests: { title: string; city: string; status: string; createdAt: string }[];
+  };
+};
+
+export function adminStats() {
+  return request<AdminStats>("/admin/stats");
+}
+
 export function adminVerifyPro(id: string) {
   return request<AdminProDecision>(`/admin/pros/${id}/verify`, { method: "POST" });
 }

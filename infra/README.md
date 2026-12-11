@@ -27,7 +27,7 @@ Smoke: `curl localhost:8080/health` → `{ ok: true, ... }`; `curl localhost:808
 
 ## Deploy
 
-- **API**: push to `main`; in Coolify **Redeploy** `prosvault-api` (auto-deploy likely off, like the sibling apps — verify the running commit via `GET /health` → `commit`). Migrations run on container start. Set env in Coolify: `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, `R2_*`, optionally `TURNSTILE_SECRET`, `SMTP_*`, `METRICS_TOKEN`, `INTERNAL_SHARED_SECRET`. Leave `PAYMENTS_ENABLED` unset (free marketplace) until a gateway is wired.
+- **API**: push to `main`; in Coolify **Redeploy** `prosvault-api` (auto-deploy likely off, like the sibling apps — verify the running commit via `GET /health` → `commit`). Migrations run on container start. Set env in Coolify: `DATABASE_URL`, `JWT_SECRET`, `WEB_ORIGIN`, `R2_*`, optionally `TURNSTILE_SECRET`, `SMTP_*`, `METRICS_TOKEN`, `INTERNAL_SHARED_SECRET`, `ADMIN_EMAILS` (comma-separated emails that auto-promote to platform admin on next login — the no-DB-surgery way to grant the `/admin` surface). Leave `PAYMENTS_ENABLED` unset (free marketplace) until a gateway is wired.
 - **Web**: `cd web && npm run cf:deploy`. Heed the `.env.local` prod-build hazard (a dev `.env.local` overrides `.env.production` in the Next build — check the "Environments:" line and verify a real browser flow, not just curl).
 
 ## Monetization switch
