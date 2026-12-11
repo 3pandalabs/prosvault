@@ -66,8 +66,13 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /reviews/:id/reply` (auth=pro owner) `{ reply }` → `{ review }`.
 
 ## Wallet (`routes/wallet.ts`)
-- `GET /wallet` (auth=pro) → `{ balanceMinor, currency, paymentsEnabled, minTopupMinor, entries[] }`.
-- `POST /wallet/topup` (auth=pro) `{ amountMinor }` → `{ intent }`. Returns `409 payments_disabled` until a gateway is wired.
+- `GET /wallet` (auth=pro) → `{ balanceMinor, currency, paymentsEnabled, minTopupMinor, gstRateBps, entries[] }`. `gstRateBps` is the top-up GST rate (IN only; US = 0), for client-side preview.
+- `POST /wallet/topup` (auth=pro) `{ amountMinor }` → `{ topupId, provider("razorpay"|"stripe"), currency, amountMinor, gstMinor, totalMinor, gstRateBps, redirectUrl, razorpay:{keyId,orderId}|null, stripe:{checkoutUrl}|null }`. Creates a pending `wallet_topups` row + a gateway intent. The pro is charged `totalMinor` (= `amountMinor` + GST; GST only for IN) and credited `amountMinor` on the webhook. Returns `409 payments_disabled` when `PAYMENTS_ENABLED` is off **or** the region's gateway keys are unset; `400 below_min_topup` under the region minimum.
+- `GET /wallet/invoices` (auth=pro) → `{ currency, gstNumber, invoices: [{ id, invoiceNumber, provider, amountMinor, gstMinor, totalMinor, gstRateBps, paidAt }] }`. The pro's paid top-ups (GST invoices for IN), newest first.
+
+## Webhooks (`routes/webhooks.ts`) — gateway→API, no JWT; HMAC-verified over the raw body
+- `POST /webhooks/razorpay` (header `X-Razorpay-Signature`, HMAC-SHA256 with `RAZORPAY_WEBHOOK_SECRET`). On `payment.captured`/`order.paid` credits the matching top-up idempotently. `400 invalid_signature` on a bad signature, else `200 { ok }`.
+- `POST /webhooks/stripe` (header `Stripe-Signature`, scheme `t=…,v1=…` with `STRIPE_WEBHOOK_SECRET`, 5-min tolerance). On a paid `checkout.session.completed` credits the matching top-up idempotently. `400 invalid_signature` on a bad signature, else `200 { ok }`.
 
 ## Misc
 - `GET /health` → `{ ok, commit, startedAt }`.
