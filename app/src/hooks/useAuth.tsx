@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import {
   ApiError,
@@ -10,6 +10,7 @@ import {
   setSessionExpiredHandler,
   signup as apiSignup,
 } from "../lib/api";
+import { registerForPush, unregisterForPush } from "../lib/push";
 import type { Me, SignupInput, User } from "../lib/types";
 
 type AuthContextValue = {
@@ -31,6 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [pro, setPro] = useState<Me["pro"]>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // The Expo push token we registered for the current session, so sign-out can
+  // unregister exactly it.
+  const pushToken = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -57,6 +61,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     return () => setSessionExpiredHandler(null);
   }, [refresh]);
+
+  // Once authenticated (fresh sign-in or a restored session), register this
+  // device for push. Upsert on the server, so re-running is harmless. Defensive:
+  // registerForPush never throws and returns null on web/simulator/denied.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void registerForPush().then((token) => {
+      if (active && token) pushToken.current = token;
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   // Unverified email: re-fetch /me whenever the app comes back to the foreground,
   // so the "Verify your email" banner clears after the link is opened in a browser.
@@ -90,6 +109,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // Unregister the push token while we're still authenticated, before logout
+    // clears the access token.
+    await unregisterForPush(pushToken.current);
+    pushToken.current = null;
     await apiLogout();
     setUser(null);
     setPro(null);

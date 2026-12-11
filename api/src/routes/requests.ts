@@ -8,6 +8,7 @@ import { categories, leads, proProfiles, quotes, serviceRequests, users } from "
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { matchProsForRequest } from "../lib/matching.js";
+import { notifyNewLead } from "../lib/notify.js";
 import { registerRateLimit } from "../plugins/rateLimit.js";
 import { selectClientKey } from "../lib/clientKey.js";
 import { env } from "../env.js";
@@ -60,7 +61,7 @@ export async function requestRoutes(fastify: FastifyInstance) {
       const [cat] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.id, b.categoryId), eq(categories.active, true))).limit(1);
       if (!cat) throw invalid("unknown_category");
 
-      const { request, leadCount } = await db.transaction(async (tx) => {
+      const { request, proIds } = await db.transaction(async (tx) => {
         const [r] = await tx
           .insert(serviceRequests)
           .values({
@@ -86,10 +87,28 @@ export async function requestRoutes(fastify: FastifyInstance) {
         if (proIds.length) {
           await tx.insert(leads).values(proIds.map((proId) => ({ requestId: r.id, proId })));
         }
-        return { request: r, leadCount: proIds.length };
+        return { request: r, proIds };
       });
 
-      return reply.code(201).send({ request: requestView(request), matchedPros: leadCount });
+      // Fire-and-forget: email + push each matched pro's user (no contact leaked).
+      notifyNewLead(
+        {
+          id: request.id,
+          categoryId: request.categoryId,
+          title: request.title,
+          city: request.city,
+          area: request.area,
+          timing: request.timing,
+          budgetMinMinor: request.budgetMinMinor,
+          budgetMaxMinor: request.budgetMaxMinor,
+          country: request.country,
+          customerId: request.customerId,
+        },
+        proIds,
+        (m) => req.log.info({ requestId: request.id }, m),
+      );
+
+      return reply.code(201).send({ request: requestView(request), matchedPros: proIds.length });
     },
   );
 

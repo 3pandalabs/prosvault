@@ -1,9 +1,11 @@
-import { Stack, useRouter, useSegments } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { Stack, useRouter, useSegments, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/hooks/useAuth";
+import { routeForNotification } from "../src/lib/push";
 import { colors } from "../src/lib/theme";
 
 function RootNavigation() {
@@ -20,6 +22,20 @@ function RootNavigation() {
       router.replace("/(tabs)");
     }
   }, [user, isLoading, segments, router]);
+
+  // Deep-link on a notification tap (and on cold start from one). Only routes
+  // once a user is signed in; otherwise the auth guard above takes over.
+  useEffect(() => {
+    if (!user) return;
+    const handle = (resp: Notifications.NotificationResponse | null) => {
+      if (!resp) return;
+      const route = routeForNotification(resp.notification.request.content.data);
+      if (route) router.push(route as Href);
+    };
+    void Notifications.getLastNotificationResponseAsync().then(handle);
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => sub.remove();
+  }, [user, router]);
 
   if (isLoading) {
     return (

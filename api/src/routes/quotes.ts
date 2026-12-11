@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { leads, quotes, serviceRequests } from "../db/schema.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
+import { notifyNewQuote, notifyQuoteAccepted } from "../lib/notify.js";
 import { proByUser } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
@@ -56,6 +57,22 @@ export async function quoteRoutes(fastify: FastifyInstance) {
         .onConflictDoNothing()
         .returning();
       if (!q) throw conflict("already_quoted");
+
+      // Fire-and-forget: email + push the request's customer about the new quote.
+      notifyNewQuote(
+        {
+          requestId: r.id,
+          requestTitle: r.title,
+          country: r.country,
+          customerId: r.customerId,
+          proId: pro.id,
+          priceMinMinor: q.priceMinMinor,
+          priceMaxMinor: q.priceMaxMinor,
+        },
+        req.userId!,
+        (m) => req.log.info({ requestId: r.id, quoteId: q.id }, m),
+      );
+
       return reply.code(201).send({ quote: quoteView(q) });
     },
   );
@@ -110,9 +127,17 @@ export async function quoteRoutes(fastify: FastifyInstance) {
         .update(serviceRequests)
         .set({ status: "matched", hiredProId: row.q.proId, hiredQuoteId: row.q.id, updatedAt: sql`now()` })
         .where(eq(serviceRequests.id, row.r.id));
-      return q;
+      return { quote: q, requestId: row.r.id, requestTitle: row.r.title, customerId: row.r.customerId, proId: row.q.proId };
     });
-    return { quote: quoteView(result) };
+
+    // Fire-and-forget: email + push the hired pro's user.
+    notifyQuoteAccepted(
+      { requestId: result.requestId, requestTitle: result.requestTitle, proId: result.proId, customerId: result.customerId },
+      req.userId!,
+      (m) => req.log.info({ requestId: result.requestId, quoteId: result.quote.id }, m),
+    );
+
+    return { quote: quoteView(result.quote) };
   });
 
   // Customer declines a specific quote.

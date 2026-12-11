@@ -401,6 +401,11 @@ export const conversations = pgTable(
     lastMessageAt: ts("last_message_at"),
     customerLastReadSeq: bigint("customer_last_read_seq", { mode: "number" }).notNull().default(0),
     proLastReadSeq: bigint("pro_last_read_seq", { mode: "number" }).notNull().default(0),
+    // Last time a "new message" notification (email/push) went to each party on
+    // this thread. Used to throttle message notifications (lib/notify.ts) so a
+    // burst of messages produces at most one alert per recipient per window.
+    customerNotifiedAt: ts("customer_notified_at"),
+    proNotifiedAt: ts("pro_notified_at"),
   },
   (t) => [
     uniqueIndex("conversations_request_pro").on(t.requestId, t.proId),
@@ -428,6 +433,34 @@ export const messages = pgTable(
     uniqueIndex("messages_seq").on(t.seq),
     index("messages_conversation_seq").on(t.conversationId, t.seq),
     check("messages_body_len", sql`char_length(${t.body}) between 1 and 2000`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Push tokens: Expo push targets registered by the mobile app (lib/push.ts).
+// One row per device token; a token is globally unique and reassigned to the
+// caller on re-register (upsert), so a shared device follows the current user.
+// Deleted on sign-out, and pruned when Expo reports DeviceNotRegistered.
+// ---------------------------------------------------------------------------
+
+export const PUSH_PLATFORMS = ["ios", "android"] as const;
+
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The Expo push token (ExponentPushToken[...] / ExpoPushToken[...]).
+    token: text("token").notNull().unique(),
+    platform: text("platform", { enum: PUSH_PLATFORMS }).notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("push_tokens_user").on(t.userId),
+    check("push_tokens_platform", sql`${t.platform} in ('ios','android')`),
   ],
 );
 

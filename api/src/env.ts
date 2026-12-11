@@ -92,6 +92,13 @@ const schema = z.object({
   GST_LEGAL_NAME: optional,
   GST_ADDRESS: optional,
 
+  // Optional Expo push access token (lib/push.ts). When the Expo project has
+  // "Enhanced Security for Push Notifications" on, Expo requires this bearer on
+  // every /push/send call. Unset -> pushes still go out unauthenticated (fine
+  // for projects without enhanced security). A bad/missing token only means the
+  // push fails soft; email still delivers and no user action fails.
+  EXPO_ACCESS_TOKEN: optional,
+
   GIT_COMMIT: optional,
   SOURCE_COMMIT: optional,
 });

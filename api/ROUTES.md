@@ -14,6 +14,8 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /me` (auth) → `{ user, pro: {id,status}|null }`.
 - `PATCH /me` (auth) `{ displayName?, phone?, timezone? }` → `{ user }`.
 - `POST /me/delete` (auth) → `204`. Soft-deletes the caller: sets `deletedAt`, anonymises the email to a unique tombstone (`deleted+<id>@deleted.prosvault`, so the real address can re-register) and blanks `displayName`/`phone`, drops the user's sessions, and refuses the access token immediately.
+- `POST /me/push-tokens` (auth) `{ token, platform(ios|android) }` → `204`. Registers the caller's Expo push token (`lib/push.ts`); upserts on the token and **reassigns it to the caller** (a shared device follows the current user), refreshing `lastSeenAt`. `400 invalid_push_token` if `token` isn't an `ExponentPushToken[...]`/`ExpoPushToken[...]`.
+- `DELETE /me/push-tokens` (auth) `{ token }` → `204`. Unregisters a push token on sign-out; only removes one the caller owns (no-op otherwise).
 
 ## Categories (`routes/categories.ts`)
 - `GET /categories` (public) → `{ categories: [{ id, slug, name, groupKey, sortOrder }] }`.
@@ -35,7 +37,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /requests/:id/conversation` (auth) body `{ proId? }` → `201 { conversation }`. Starts/returns the thread between the request's customer and a pro that has an **unlocked** lead on it. Pro caller: proId resolved from their profile. Customer caller (owns request): must pass `proId`. `409 unlock_lead_first`, `404 request|pro`.
 - `GET /conversations` (auth) → `{ conversations: [{ id, requestId, proId, role, requestTitle, requestStatus, counterpartyName, lastMessage: {body,seq,fromMe}|null, unreadCount, lastMessageAt, myLastReadSeq }] }`.
 - `GET /conversations/:id/messages?after=<seq>` (auth, party) → `{ messages: [{ id, seq, fromMe, body, createdAt }] (ascending), myLastReadSeq }`. `404 conversation` if not a party.
-- `POST /conversations/:id/messages` (auth, party) `{ body(1-2000) }` → `201 { message }`. Appends (immutable), bumps `lastMessageAt`, advances the sender's read cursor. `404` if not a party.
+- `POST /conversations/:id/messages` (auth, party) `{ body(1-2000) }` → `201 { message }`. Appends (immutable), bumps `lastMessageAt`, advances the sender's read cursor. `404` if not a party. **Notifies** the OTHER party (email + push, `lib/notify.ts`), **throttled** to at most one notification per ~15 min per (conversation, recipient) via `conversations.customer_notified_at`/`pro_notified_at`. Fire-and-forget; the sender is never notified.
 - `POST /conversations/:id/read` (auth, party) `{ seq }` → `{ ok, lastReadSeq }`. Advances the caller's read cursor (monotonic).
 
 ## Admin (`routes/admin.ts`) — platform admins only (`users.isPlatformAdmin`, read from DB; 404 otherwise)
@@ -56,7 +58,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
   - `recent`: `{ signups:[{displayName,country,createdAt}], requests:[{title,city,status,createdAt}] }` (last 5 each; no PII beyond display name)
 
 ## Requests / jobs (`routes/requests.ts`)
-- `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken? }` → `201 { request, matchedPros }`.
+- `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget.
 - `GET /requests/mine` (auth) → `{ requests: [...+quoteCount] }`.
 - `GET /requests/:id` (auth, owner) → `{ request, quotes: [...with pro summary] }`.
 - `POST /requests/:id/close` (auth, owner) → `{ request }`.
@@ -67,10 +69,10 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /leads/:id/pass` (auth=pro) → `{ lead }`.
 
 ## Quotes (`routes/quotes.ts`)
-- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor, priceMaxMinor?, message? }` → `201 { quote }`. `409 unlock_lead_first|already_quoted|request_not_open`.
+- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor, priceMaxMinor?, message? }` → `201 { quote }`. `409 unlock_lead_first|already_quoted|request_not_open`. **Notifies** the request's customer (email + push): pro business name + price, link to the request detail. Fire-and-forget.
 - `GET /quotes/mine` (auth=pro) → `{ quotes: [...+requestTitle,requestStatus] }`.
 - `POST /quotes/:id/withdraw` (auth=pro) → `{ quote }`.
-- `POST /quotes/:id/accept` (auth=customer, owns request) → `{ quote }`; request → `matched`, hires the pro.
+- `POST /quotes/:id/accept` (auth=customer, owns request) → `{ quote }`; request → `matched`, hires the pro. **Notifies** the quoting pro's user (email + push): "you've been hired" + job title + customer-will-contact note, link to their quotes. Fire-and-forget.
 - `POST /quotes/:id/decline` (auth=customer) → `{ quote }`.
 
 ## Reviews (`routes/reviews.ts`)

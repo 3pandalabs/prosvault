@@ -234,6 +234,12 @@ export const getMe = () => get<Me>("/me");
 export const updateMe = (body: { displayName?: string; phone?: string; timezone?: string }) =>
   patch<{ user: Me["user"] }>("/me", body);
 
+// Push tokens (Expo). Registered on authenticated start, removed on sign-out.
+export const registerPushToken = (token: string, platform: "ios" | "android") =>
+  request<void>("/me/push-tokens", { method: "POST", body: { token, platform } });
+export const unregisterPushToken = (token: string) =>
+  request<void>("/me/push-tokens", { method: "DELETE", body: { token } });
+
 // ---------------- Categories ----------------
 
 export const getCategories = () => get<{ categories: Category[] }>("/categories");

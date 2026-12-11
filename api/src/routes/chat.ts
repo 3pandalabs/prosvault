@@ -7,6 +7,7 @@ import { db } from "../db/index.js";
 import type { Tx } from "../db/index.js";
 import { conversations, leads, messages, proProfiles, serviceRequests, users } from "../db/schema.js";
 import { conflict, notFound } from "../lib/errors.js";
+import { messageSnippet, notifyNewMessage } from "../lib/notify.js";
 import { proByUser } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
@@ -186,10 +187,25 @@ export async function chatRoutes(fastify: FastifyInstance) {
           .update(conversations)
           .set({ lastMessageAt: sql`now()`, ...readCol })
           .where(eq(conversations.id, conversation.id));
-        return m;
+        return { message: m, conversation, role };
       });
+
+      // Fire-and-forget: notify the OTHER party (throttled to 1 per 15 min each).
+      notifyNewMessage(
+        {
+          conversationId: result.conversation.id,
+          requestId: result.conversation.requestId,
+          customerId: result.conversation.customerId,
+          proUserId: result.conversation.proUserId,
+          senderRole: result.role,
+          snippet: messageSnippet(req.body.body),
+        },
+        (m) => req.log.info({ conversationId: result.conversation.id }, m),
+      );
+
+      const msg = result.message;
       return reply.code(201).send({
-        message: { id: result.id, seq: result.seq, fromMe: true, body: req.body.body, createdAt: result.createdAt.toISOString() },
+        message: { id: msg.id, seq: msg.seq, fromMe: true, body: req.body.body, createdAt: msg.createdAt.toISOString() },
       });
     },
   );

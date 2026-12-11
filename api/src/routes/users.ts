@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { markUserDeleted, requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { proProfiles, sessions, users } from "../db/schema.js";
-import { notFound } from "../lib/errors.js";
+import { proProfiles, pushTokens, sessions, users } from "../db/schema.js";
+import { invalid, notFound } from "../lib/errors.js";
+import { isExpoPushToken } from "../lib/push.js";
 import { userView } from "../lib/users.js";
 import { phoneSchema } from "./auth.js";
 
@@ -64,4 +65,35 @@ export async function userRoutes(fastify: FastifyInstance) {
     req.log.info({ userId: me }, "account deleted");
     return reply.code(204).send();
   });
+
+  // Register (or refresh) an Expo push token for the caller's device. Upsert on
+  // the token so a device shared between accounts follows the current user.
+  app.post(
+    "/me/push-tokens",
+    {
+      preHandler: requireAuth,
+      schema: { body: z.object({ token: z.string().trim().min(1).max(300), platform: z.enum(["ios", "android"]) }) },
+    },
+    async (req, reply) => {
+      if (!isExpoPushToken(req.body.token)) throw invalid("invalid_push_token");
+      await db
+        .insert(pushTokens)
+        .values({ userId: req.userId!, token: req.body.token, platform: req.body.platform })
+        .onConflictDoUpdate({
+          target: pushTokens.token,
+          set: { userId: req.userId!, platform: req.body.platform, lastSeenAt: sql`now()` },
+        });
+      return reply.code(204).send();
+    },
+  );
+
+  // Unregister a push token (on sign-out). Only removes one the caller owns.
+  app.delete(
+    "/me/push-tokens",
+    { preHandler: requireAuth, schema: { body: z.object({ token: z.string().trim().min(1).max(300) }) } },
+    async (req, reply) => {
+      await db.delete(pushTokens).where(and(eq(pushTokens.token, req.body.token), eq(pushTokens.userId, req.userId!)));
+      return reply.code(204).send();
+    },
+  );
 }
