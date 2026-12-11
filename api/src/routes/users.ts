@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth } from "../auth/plugin.js";
+import { markUserDeleted, requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { proProfiles, users } from "../db/schema.js";
+import { proProfiles, sessions, users } from "../db/schema.js";
 import { notFound } from "../lib/errors.js";
 import { userView } from "../lib/users.js";
 import { phoneSchema } from "./auth.js";
@@ -43,4 +43,25 @@ export async function userRoutes(fastify: FastifyInstance) {
       return { user: userView(user) };
     },
   );
+
+  // Soft-delete the caller's account. We keep the row (reviews etc. reference it)
+  // but anonymise it: the email becomes a unique tombstone so the real address
+  // can register again, and name/phone are blanked to generic values. Sessions
+  // are dropped and the access token is refused immediately via markUserDeleted.
+  app.post("/me/delete", { preHandler: requireAuth }, async (req, reply) => {
+    const me = req.userId!;
+    await db
+      .update(users)
+      .set({
+        deletedAt: new Date(),
+        email: `deleted+${me}@deleted.prosvault`,
+        displayName: "Deleted user",
+        phone: "",
+      })
+      .where(eq(users.id, me));
+    await db.delete(sessions).where(eq(sessions.userId, me));
+    markUserDeleted(me);
+    req.log.info({ userId: me }, "account deleted");
+    return reply.code(204).send();
+  });
 }

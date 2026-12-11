@@ -1,0 +1,136 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What data ProsVault collects, why, how long we keep it, and how to delete your account.",
+  alternates: { canonical: "/privacy" },
+};
+
+const UPDATED = "December 2026";
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-12">
+      <h1 className="text-3xl font-semibold">Privacy Policy</h1>
+      <p className="mt-2 text-sm text-fg-muted">Last updated: {UPDATED}</p>
+
+      <p className="mt-6 rounded-lg border border-line bg-bg-subtle px-4 py-3 text-sm italic text-fg-muted">
+        This is a template. Have it reviewed by a lawyer before launch — especially the India (DPDP Act) and US
+        (CCPA/CPRA and state law) sections, which differ.
+      </p>
+
+      <div className="prose-sm mt-8 space-y-8 text-sm leading-relaxed text-fg">
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">1. Who we are and what ProsVault is</h2>
+          <p>
+            ProsVault is operated by 3PandaLabs LLC, USA (&ldquo;3PandaLabs&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;).
+            ProsVault is a <strong>listing and intermediary marketplace</strong> that connects customers who need a
+            local service with independent professionals (&ldquo;pros&rdquo;) in India and the United States. We help
+            you find each other and exchange details; the actual service, and the payment for it, is arranged directly
+            between you and the pro.
+          </p>
+          <p>
+            Crucially, <strong>ProsVault does not handle the payment for the service itself</strong>. When a customer
+            hires a pro, they pay the pro directly (for example by UPI in India or a peer-to-peer transfer in the US).
+            We never take custody of that money, so we do not collect or store your bank account or card details for
+            service payments.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">2. What we collect</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Account details:</strong> your email address, display name, mobile number and country.</li>
+            <li><strong>Your password,</strong> stored only as a one-way hash — we can&apos;t read it.</li>
+            <li>
+              <strong>Job requests:</strong> what you need done, the description, your city/area, budget, timing and any
+              photos you attach.
+            </li>
+            <li>
+              <strong>Contact information</strong> shared between a customer and a pro once a lead is unlocked (your name
+              and phone number).
+            </li>
+            <li>
+              <strong>Pro profiles:</strong> business name, bio, service categories, service areas, portfolio photos,
+              ratings and reviews, and — if you add one — your payment handle (UPI VPA, or a US peer-to-peer handle) so
+              customers can pay you directly.
+            </li>
+            <li>
+              <strong>Optional identity (KYC) documents</strong> if a pro chooses to get verified.
+            </li>
+            <li>
+              <strong>Messages</strong> you send through the in-app chat.
+            </li>
+            <li>
+              <strong>Technical data:</strong> basic logs and privacy-friendly analytics (pages viewed, approximate
+              region, device type) to keep the service running and secure.
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">3. What we don&apos;t collect</h2>
+          <p>
+            We do <strong>not</strong> collect or store bank account numbers or card details for the customer-to-pro
+            service payment — that money moves directly between you and the pro, off-platform. If we ever enable paid
+            lead credits for pros, any payment-gateway data would be handled by that gateway, not stored by us.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">4. Why we use your data</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>To create and secure your account.</li>
+            <li>To match job requests with relevant pros and show leads.</li>
+            <li>To let a customer and a pro contact each other and agree on the work.</li>
+            <li>To display pro profiles, ratings and reviews.</li>
+            <li>To send service emails (verification, password reset, notifications).</li>
+            <li>To prevent fraud and abuse, and to meet our legal obligations.</li>
+          </ul>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">5. Cookies and analytics</h2>
+          <p>
+            We use a small number of strictly necessary cookies / local storage to keep you signed in. We use
+            privacy-friendly, aggregate analytics to understand usage. We do not sell your personal data.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">6. How long we keep it</h2>
+          <p>
+            We keep your account data while your account is active. When you delete your account (see below) we remove
+            your profile and anonymise your contact details promptly. Some records (for example reviews, or data we must
+            keep for legal, tax or fraud-prevention reasons) may be retained in anonymised or minimal form.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">7. Deleting your account and your rights</h2>
+          <p>
+            You can delete your account at any time from{" "}
+            <Link href="/delete-account" className="font-medium text-accent hover:underline">
+              Delete account
+            </Link>
+            . Deleting your account removes your profile and anonymises your email and contact details so the email can
+            be used to register again later. Depending on where you live, you may also have rights to access, correct or
+            export your data — contact us to exercise them.
+          </p>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-xl font-semibold">8. Contact</h2>
+          <p>
+            Questions about this policy? Reach us through the{" "}
+            <Link href="/contact" className="font-medium text-accent hover:underline">
+              contact page
+            </Link>{" "}
+            or at <a href="mailto:3pandas@3pandalabs.com" className="font-medium text-accent hover:underline">3pandas@3pandalabs.com</a>.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}

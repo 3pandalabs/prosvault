@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { deleteAccount } from "@/lib/accountApi";
+import { errorMessage, tokens } from "@/lib/api";
+import { useAuth } from "@/lib/session";
+import { Alert, Button, Card } from "@/components/ui";
+
+export default function DeleteAccountPage() {
+  const { me, loading, signOut } = useAuth();
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function doDelete() {
+    setErr("");
+    setBusy(true);
+    try {
+      await deleteAccount();
+      // Drop any local tokens (and let the app know we signed out), then go home.
+      try {
+        await signOut();
+      } catch {
+        tokens.clear();
+      }
+      router.replace("/?deleted=1");
+    } catch (e) {
+      setErr(errorMessage(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-md px-4 py-12">
+      <h1 className="mb-6 text-2xl font-semibold">Delete your account</h1>
+      <Card>
+        {loading ? (
+          <p className="text-sm text-fg-muted">Loading…</p>
+        ) : !me ? (
+          <div className="space-y-4">
+            <p className="text-sm text-fg-muted">You need to be logged in to delete your account.</p>
+            <Link href="/login?next=/delete-account">
+              <Button className="w-full">Log in</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {err && <Alert>{err}</Alert>}
+            <p className="text-sm text-fg-muted">
+              This permanently closes the account for <span className="font-medium text-fg">{me.user.email}</span>.
+              Your profile is removed and your contact details are anonymised. Any job requests, quotes and reviews you
+              left may stay on the platform in anonymised form. This can&apos;t be undone — you&apos;ll need to sign up
+              again if you change your mind.
+            </p>
+            {!confirming ? (
+              <Button variant="danger" className="w-full" onClick={() => setConfirming(true)}>
+                Delete my account
+              </Button>
+            ) : (
+              <div className="space-y-3">
+                <Alert>Are you sure? This is permanent.</Alert>
+                <div className="flex gap-3">
+                  <Button variant="danger" className="flex-1" loading={busy} onClick={doDelete}>
+                    Yes, delete it
+                  </Button>
+                  <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirming(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+    </main>
+  );
+}

@@ -13,6 +13,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 ## Me (`routes/users.ts`)
 - `GET /me` (auth) → `{ user, pro: {id,status}|null }`.
 - `PATCH /me` (auth) `{ displayName?, phone?, timezone? }` → `{ user }`.
+- `POST /me/delete` (auth) → `204`. Soft-deletes the caller: sets `deletedAt`, anonymises the email to a unique tombstone (`deleted+<id>@deleted.prosvault`, so the real address can re-register) and blanks `displayName`/`phone`, drops the user's sessions, and refuses the access token immediately.
 
 ## Categories (`routes/categories.ts`)
 - `GET /categories` (public) → `{ categories: [{ id, slug, name, groupKey, sortOrder }] }`.
