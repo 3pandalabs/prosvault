@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* ProsVault brand — indigo on near-white. Light only (like the sibling
+   consoles): dense forms + cards read worse half-themed than not at all. */
+:root {
+  color-scheme: light;
+  --bg: #fbfbfd;
+  --bg-subtle: #f3f3f7;
+  --fg: #16181d;
+  --fg-muted: #5b6070;
+  --border: #e3e4ea;
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-fg: #ffffff;
+  --card: #ffffff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-fg: var(--accent-fg);
+  --color-card: var(--card);
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}

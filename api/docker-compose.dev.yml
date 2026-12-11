@@ -1,0 +1,16 @@
+# Local Postgres for prosvault dev. Port 5435 (borrowvault uses 5434) so both
+# can run side by side. `docker compose -f docker-compose.dev.yml up -d`.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: prosvault
+      POSTGRES_PASSWORD: prosvault
+      POSTGRES_DB: prosvault
+    ports:
+      - "5435:5432"
+    volumes:
+      - prosvault_pgdata:/var/lib/postgresql/data
+
+volumes:
+  prosvault_pgdata:

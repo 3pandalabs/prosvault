@@ -1,0 +1,37 @@
+import { and, eq, sql } from "drizzle-orm";
+import type { DbOrTx } from "../db/index.js";
+import { proCategories, proProfiles } from "../db/schema.js";
+
+// Match active pros to a freshly-posted request: same country, offering the
+// request's category, and serving its location (same city, or the request's
+// `area` is one of the pro's serviceAreas). Capped so one request can't fan out
+// to an unbounded number of pros (and, later, bill them). The pro who posted the
+// request — if any — is naturally excluded because a pro doesn't post to self;
+// we also skip the requester's own pro profile defensively.
+export const MAX_LEADS_PER_REQUEST = 15;
+
+export async function matchProsForRequest(
+  tx: DbOrTx,
+  req: { country: string; categoryId: string; city: string; area: string | null; customerId: string },
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: proProfiles.id })
+    .from(proProfiles)
+    .innerJoin(proCategories, eq(proCategories.proId, proProfiles.id))
+    .where(
+      and(
+        eq(proProfiles.country, req.country as "IN" | "US"),
+        eq(proProfiles.status, "active"),
+        eq(proCategories.categoryId, req.categoryId),
+        sql`${proProfiles.userId} <> ${req.customerId}`,
+        sql`(
+          lower(${proProfiles.city}) = lower(${req.city})
+          or (${req.area ?? null}::text is not null and ${proProfiles.serviceAreas} ? ${req.area ?? ""})
+        )`,
+      ),
+    )
+    // Prefer verified, then higher-rated, so the cap keeps the strongest pros.
+    .orderBy(sql`(${proProfiles.verification} = 'verified') desc`, sql`${proProfiles.ratingAvg} desc`)
+    .limit(MAX_LEADS_PER_REQUEST);
+  return rows.map((r) => r.id);
+}

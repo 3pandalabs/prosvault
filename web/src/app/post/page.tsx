@@ -1,0 +1,225 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { api, type Category, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/session";
+import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
+import { Alert, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
+
+function PostForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { me, loading, refresh } = useAuth();
+
+  const [cats, setCats] = useState<Category[] | null>(null);
+  const [categoryId, setCategoryId] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [city, setCity] = useState("");
+  const [area, setArea] = useState("");
+  const [timing, setTiming] = useState<"urgent" | "within_week" | "flexible">("flexible");
+  const [budgetMin, setBudgetMin] = useState("");
+  const [budgetMax, setBudgetMax] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [token, setToken] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [done, setDone] = useState<{ requestId: string; matched: number } | null>(null);
+
+  // Auth gate
+  useEffect(() => {
+    if (!loading && !me) router.replace("/login?next=/post");
+  }, [loading, me, router]);
+
+  // Prefill from the user + query
+  useEffect(() => {
+    if (me) {
+      setContactName((v) => v || me.user.displayName);
+      setContactPhone((v) => v || me.user.phone);
+    }
+  }, [me]);
+
+  useEffect(() => {
+    api
+      .categories()
+      .then((r) => {
+        setCats(r.categories);
+        const slug = params.get("category");
+        const q = params.get("q");
+        if (slug) {
+          const hit = r.categories.find((c) => c.slug === slug);
+          if (hit) setCategoryId(hit.id);
+        }
+        if (q) setTitle((v) => v || q);
+      })
+      .catch(() => setCats([]));
+  }, [params]);
+
+  const grouped = useMemo(() => {
+    const home = (cats ?? []).filter((c) => c.groupKey === "home");
+    const pro = (cats ?? []).filter((c) => c.groupKey === "professional");
+    return { home, pro };
+  }, [cats]);
+
+  const country = me?.user.country ?? "IN";
+  const verified = me?.user.emailVerified ?? false;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr("");
+    if (!categoryId) return setErr("Pick a category.");
+    const min = budgetMin ? Math.round(Number(budgetMin) * 100) : undefined;
+    const max = budgetMax ? Math.round(Number(budgetMax) * 100) : undefined;
+    if (min !== undefined && max !== undefined && max < min) return setErr("Max budget can't be below min.");
+    setBusy(true);
+    try {
+      const r = await api.postRequest({
+        categoryId,
+        title,
+        description: description || undefined,
+        city,
+        area: area || undefined,
+        timing,
+        budgetMinMinor: min,
+        budgetMaxMinor: max,
+        contactName,
+        contactPhone,
+        turnstileToken: token || undefined,
+      });
+      setDone({ requestId: r.request.id, matched: r.matchedPros });
+    } catch (e) {
+      setErr(errorMessage(e));
+      setBusy(false);
+    }
+  }
+
+  if (loading || !me || cats === null) return <Spinner />;
+
+  if (done) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-12">
+        <Card>
+          <Alert tone="success">
+            Your job is posted — {done.matched} {done.matched === 1 ? "pro" : "pros"} matched. You&apos;ll get quotes as they respond.
+          </Alert>
+          <div className="mt-4 flex gap-2">
+            <Link href={`/dashboard/requests/${done.requestId}`}>
+              <Button>View job & quotes</Button>
+            </Link>
+            <Link href="/dashboard">
+              <Button variant="outline">Dashboard</Button>
+            </Link>
+          </div>
+        </Card>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-lg px-4 py-12">
+      <h1 className="mb-2 text-2xl font-semibold">Post a job</h1>
+      <p className="mb-6 text-sm text-fg-muted">It&apos;s free. Local pros will send you quotes.</p>
+
+      {!verified && (
+        <div className="mb-4">
+          <Alert tone="info">
+            Confirm your email before posting — check your inbox for the link.{" "}
+            <button
+              className="font-medium underline"
+              onClick={async () => {
+                await api.resendVerify().catch(() => {});
+                setResent(true);
+                await refresh();
+              }}
+            >
+              Resend
+            </button>
+            {resent && <span className="ml-1">Sent.</span>}
+          </Alert>
+        </div>
+      )}
+
+      <Card>
+        <form onSubmit={submit}>
+          {err && (
+            <div className="mb-4">
+              <Alert>{err}</Alert>
+            </div>
+          )}
+          <Field label="Category" htmlFor="cat">
+            <Select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
+              <option value="">Choose a service…</option>
+              <optgroup label="Home services">
+                {grouped.home.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Professional">
+                {grouped.pro.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            </Select>
+          </Field>
+          <Field label="Title" htmlFor="title" hint="A short summary, e.g. “Fix leaking kitchen tap”.">
+            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} minLength={4} maxLength={140} required />
+          </Field>
+          <Field label="Details" htmlFor="desc">
+            <Textarea id="desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} placeholder="What needs doing? Any specifics a pro should know?" />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="City" htmlFor="city">
+              <Input id="city" value={city} onChange={(e) => setCity(e.target.value)} required />
+            </Field>
+            <Field label={country === "US" ? "ZIP (optional)" : "PIN / area (optional)"} htmlFor="area">
+              <Input id="area" value={area} onChange={(e) => setArea(e.target.value)} maxLength={40} />
+            </Field>
+          </div>
+          <Field label="When?" htmlFor="timing">
+            <Select id="timing" value={timing} onChange={(e) => setTiming(e.target.value as typeof timing)}>
+              <option value="urgent">Urgent (ASAP)</option>
+              <option value="within_week">Within a week</option>
+              <option value="flexible">I&apos;m flexible</option>
+            </Select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={`Budget min (${country === "US" ? "$" : "₹"})`} htmlFor="bmin">
+              <Input id="bmin" inputMode="decimal" value={budgetMin} onChange={(e) => setBudgetMin(e.target.value)} placeholder="optional" />
+            </Field>
+            <Field label={`Budget max (${country === "US" ? "$" : "₹"})`} htmlFor="bmax">
+              <Input id="bmax" inputMode="decimal" value={budgetMax} onChange={(e) => setBudgetMax(e.target.value)} placeholder="optional" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Contact name" htmlFor="cname">
+              <Input id="cname" value={contactName} onChange={(e) => setContactName(e.target.value)} required />
+            </Field>
+            <Field label="Contact phone" htmlFor="cphone" hint="Shown only to a pro who responds.">
+              <Input id="cphone" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} required />
+            </Field>
+          </div>
+          {turnstileEnabled && <Turnstile action="post_job" onToken={setToken} />}
+          <Button type="submit" loading={busy} disabled={!verified} className="mt-2 w-full">
+            Post job & get quotes
+          </Button>
+        </form>
+      </Card>
+    </main>
+  );
+}
+
+export default function PostPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <PostForm />
+    </Suspense>
+  );
+}

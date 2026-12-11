@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://prosvault.3pandalabs.com", "http://localhost:3000"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["content-type"],
+    "ExposeHeaders": ["etag"],
+    "MaxAgeSeconds": 3600
+  }
+]

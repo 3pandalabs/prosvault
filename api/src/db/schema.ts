@@ -1,0 +1,496 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// ProsVault — a two-sided local-services LEAD marketplace (a Thumbtack analog for
+// IN + US). Customers post a job request; matching pros see it as a "lead",
+// unlock it (free while PAYMENTS_ENABLED is off, otherwise paid from a prepaid
+// credit wallet), and send a quote; the customer picks a pro and pays them
+// DIRECTLY off-platform. See infra/blueprint.md and infra/regional-support.md.
+//
+// Money is always integer minor units (paise for INR, cents for USD — both
+// 1/100) so the same column type serves both currencies. Region (currency, rail,
+// phone, lead price) resolves from a user/request `country` via lib/region.ts.
+//
+// Enums are text + CHECK rather than pg enums: a pg enum value can't be used in
+// the same transaction that adds it, and drizzle runs every pending migration in
+// one transaction. The TS `enum:` option still gives compile-time typing.
+
+const ts = (n: string) => timestamp(n, { withTimezone: true });
+const minor = (n: string) => bigint(n, { mode: "number" });
+
+export const COUNTRY_VALUES = ["IN", "US"] as const;
+
+// ---------------------------------------------------------------------------
+// Users & auth (same scheme as the other 3PandaLabs apps)
+// ---------------------------------------------------------------------------
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull().unique(),
+    passwordHash: text("password_hash").notNull(),
+    displayName: text("display_name").notNull(),
+    phone: text("phone").notNull(),
+    // The user's country. Drives currency, payment rail, phone format, lead
+    // pricing and timezone (lib/region.ts). A request inherits the poster's.
+    country: text("country", { enum: COUNTRY_VALUES }).notNull().default("IN"),
+    // IANA zone override; null -> RegionConfig.defaultTimezone for the country.
+    timezone: text("timezone"),
+    isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
+    // Anonymised tombstone on delete; email becomes unique so the real address
+    // can sign up again.
+    deletedAt: ts("deleted_at"),
+    // Null until the signup address is confirmed.
+    emailVerifiedAt: ts("email_verified_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("users_phone").on(t.phone), check("users_country", sql`${t.country} in ('IN','US')`)],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    refreshTokenHash: text("refresh_token_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idx_sessions_user").on(t.userId)],
+);
+
+export const passwordResetTokens = pgTable(
+  "password_reset_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idx_password_reset_user").on(t.userId)],
+);
+
+export const emailVerificationTokens = pgTable(
+  "email_verification_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull().unique("email_verification_tokens_hash_unique"),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("idx_email_verification_user").on(t.userId)],
+);
+
+// ---------------------------------------------------------------------------
+// Service categories (seeded by db/seed.ts; stable slugs)
+// ---------------------------------------------------------------------------
+
+export const CATEGORY_GROUPS = ["home", "professional"] as const;
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    // Top-level grouping shown in the UI (launch set: home services + professional).
+    groupKey: text("group_key", { enum: CATEGORY_GROUPS }).notNull(),
+    // Per-category lead price override, in minor units. Null -> the region
+    // default (RegionConfig.defaultLeadPriceMinor). Interpreted in the lead's
+    // own currency, so one number serves both IN and US.
+    leadPriceMinorOverride: minor("lead_price_minor_override"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("categories_group").on(t.groupKey, t.sortOrder),
+    check("categories_group_valid", sql`${t.groupKey} in ('home','professional')`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Pro profiles: a user's service-provider side (one per user). A user can be a
+// customer without one; posting is open to everyone, offering needs this.
+// ---------------------------------------------------------------------------
+
+export const PRO_STATUSES = ["active", "paused"] as const;
+export const VERIFICATION_STATUSES = ["unverified", "pending", "verified", "rejected"] as const;
+
+export const proProfiles = pgTable(
+  "pro_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id),
+    // Snapshot of the owner's country at creation (matching + currency anchor).
+    country: text("country", { enum: COUNTRY_VALUES }).notNull(),
+    businessName: text("business_name").notNull(),
+    bio: text("bio").notNull().default(""),
+    // Primary service city + the localities / PIN/ZIP codes served. A request in
+    // one of these (same city, or area ∈ serviceAreas) matches this pro.
+    city: text("city").notNull(),
+    serviceAreas: jsonb("service_areas").$type<string[]>().notNull().default([]),
+    // Optional base point + radius for geo matching (km). Null -> city/area match only.
+    baseLat: doublePrecision("base_lat"),
+    baseLng: doublePrecision("base_lng"),
+    serviceRadiusKm: integer("service_radius_km"),
+    // Payout handles the CUSTOMER uses to pay this pro directly (lib/paymentRail.ts).
+    // IN: payUpiVpa. US: (payRail, payHandle). Null until the pro sets one.
+    payUpiVpa: text("pay_upi_vpa"),
+    payRail: text("pay_rail", { enum: ["venmo", "zelle", "cashapp", "paypal"] }),
+    payHandle: text("pay_handle"),
+    status: text("status", { enum: PRO_STATUSES }).notNull().default("active"),
+    // KYC / trust badge. idProofKey = R2 key of an uploaded ID (kyc/<userId>/...).
+    verification: text("verification", { enum: VERIFICATION_STATUSES }).notNull().default("unverified"),
+    idProofKey: text("id_proof_key"),
+    verifiedAt: ts("verified_at"),
+    // Prepaid lead-credit WALLET balance, minor units, never negative. Platform-
+    // held stored value (only funded through a gateway when PAYMENTS_ENABLED).
+    // Mirrors the sum of wallet_entries.amount_minor; both move in one tx.
+    walletBalanceMinor: minor("wallet_balance_minor").notNull().default(0),
+    // Denormalised reputation, recomputed from `reviews` after each new review.
+    ratingAvg: doublePrecision("rating_avg").notNull().default(0),
+    ratingCount: integer("rating_count").notNull().default(0),
+    jobsCompleted: integer("jobs_completed").notNull().default(0),
+    photoKeys: jsonb("photo_keys").$type<string[]>().notNull().default([]),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("pro_profiles_country_city").on(t.country, t.city, t.status),
+    check("pro_profiles_status", sql`${t.status} in ('active','paused')`),
+    check("pro_profiles_country", sql`${t.country} in ('IN','US')`),
+    check("pro_profiles_wallet_nonneg", sql`${t.walletBalanceMinor} >= 0`),
+    check(
+      "pro_profiles_verification",
+      sql`${t.verification} in ('unverified','pending','verified','rejected')`,
+    ),
+  ],
+);
+
+// Which categories a pro serves (M2M). A lead is created for a pro only if the
+// request's category is one of these.
+export const proCategories = pgTable(
+  "pro_categories",
+  {
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+  },
+  (t) => [
+    uniqueIndex("pro_categories_pk").on(t.proId, t.categoryId),
+    index("pro_categories_category").on(t.categoryId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Service requests (jobs a customer posts) + leads fanned out to matching pros
+// ---------------------------------------------------------------------------
+
+export const REQUEST_STATUSES = ["open", "matched", "closed", "expired"] as const;
+export const TIMING_VALUES = ["urgent", "within_week", "flexible"] as const;
+
+export const serviceRequests = pgTable(
+  "service_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => users.id),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+    // Inherited from the customer's country at post time (currency + matching).
+    country: text("country", { enum: COUNTRY_VALUES }).notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    city: text("city").notNull(),
+    // PIN/ZIP or locality; used to refine matching and shown to unlocked pros.
+    area: text("area"),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
+    // Optional budget band, minor units, in the request's currency.
+    budgetMinMinor: minor("budget_min_minor"),
+    budgetMaxMinor: minor("budget_max_minor"),
+    timing: text("timing", { enum: TIMING_VALUES }).notNull().default("flexible"),
+    photoKeys: jsonb("photo_keys").$type<string[]>().notNull().default([]),
+    // Contact snapshot revealed to a pro only once they UNLOCK the lead.
+    contactName: text("contact_name").notNull(),
+    contactPhone: text("contact_phone").notNull(),
+    status: text("status", { enum: REQUEST_STATUSES }).notNull().default("open"),
+    // Set when the customer accepts a quote.
+    hiredProId: uuid("hired_pro_id").references(() => proProfiles.id),
+    hiredQuoteId: uuid("hired_quote_id"),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("service_requests_customer").on(t.customerId, t.createdAt),
+    index("service_requests_match").on(t.country, t.categoryId, t.status, t.city),
+    check("service_requests_status", sql`${t.status} in ('open','matched','closed','expired')`),
+    check("service_requests_timing", sql`${t.timing} in ('urgent','within_week','flexible')`),
+    check("service_requests_country", sql`${t.country} in ('IN','US')`),
+    check(
+      "service_requests_budget_order",
+      sql`${t.budgetMinMinor} is null or ${t.budgetMaxMinor} is null or ${t.budgetMaxMinor} >= ${t.budgetMinMinor}`,
+    ),
+  ],
+);
+
+// One row per (request, pro) the request was fanned out to. The pro sees a
+// teaser; unlocking reveals contact + enables a quote. Unlock charges the
+// wallet only when PAYMENTS_ENABLED (charge_minor records what it cost; 0 free).
+export const LEAD_STATUSES = ["available", "unlocked", "passed", "expired"] as const;
+
+export const leads = pgTable(
+  "leads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => serviceRequests.id, { onDelete: "cascade" }),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    status: text("status", { enum: LEAD_STATUSES }).notNull().default("available"),
+    unlockedAt: ts("unlocked_at"),
+    // What unlocking cost, minor units (0 when free / payments off). Immutable once set.
+    chargeMinor: minor("charge_minor").notNull().default(0),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("leads_request_pro").on(t.requestId, t.proId),
+    index("leads_pro_status").on(t.proId, t.status, t.createdAt),
+    check("leads_status", sql`${t.status} in ('available','unlocked','passed','expired')`),
+    check("leads_charge_nonneg", sql`${t.chargeMinor} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Quotes: a pro's priced offer on a request (after unlocking the lead)
+// ---------------------------------------------------------------------------
+
+export const QUOTE_STATUSES = ["sent", "accepted", "declined", "withdrawn"] as const;
+
+export const quotes = pgTable(
+  "quotes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => serviceRequests.id, { onDelete: "cascade" }),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id),
+    // Quoted price band, minor units, in the request's currency.
+    priceMinMinor: minor("price_min_minor").notNull(),
+    priceMaxMinor: minor("price_max_minor"),
+    message: text("message").notNull().default(""),
+    status: text("status", { enum: QUOTE_STATUSES }).notNull().default("sent"),
+    respondedAt: ts("responded_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // At most one live quote per pro per request (a withdrawn one frees the slot).
+    uniqueIndex("quotes_one_active").on(t.requestId, t.proId).where(sql`status in ('sent','accepted')`),
+    index("quotes_request").on(t.requestId, t.createdAt),
+    index("quotes_pro").on(t.proId, t.createdAt),
+    check("quotes_status", sql`${t.status} in ('sent','accepted','declined','withdrawn')`),
+    check("quotes_price_nonneg", sql`${t.priceMinMinor} >= 0`),
+    check(
+      "quotes_price_order",
+      sql`${t.priceMaxMinor} is null or ${t.priceMaxMinor} >= ${t.priceMinMinor}`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Pro wallet: append-only credit ledger (schema present from day one; charging
+// is gated by PAYMENTS_ENABLED). pro_profiles.wallet_balance_minor mirrors the
+// running sum; both move in one transaction.
+// ---------------------------------------------------------------------------
+
+export const WALLET_ENTRY_KINDS = ["topup", "lead_charge", "refund", "bonus", "adjustment"] as const;
+
+export const walletEntries = pgTable(
+  "wallet_entries",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    kind: text("kind", { enum: WALLET_ENTRY_KINDS }).notNull(),
+    // Signed: positive credits the wallet (topup/refund/bonus), negative debits
+    // it (lead_charge). adjustment may be either sign.
+    amountMinor: minor("amount_minor").notNull(),
+    // Wallet balance immediately after this entry (never negative).
+    balanceAfterMinor: minor("balance_after_minor").notNull(),
+    // What the entry refers to (lead id for a charge, gateway payment id for a topup).
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    note: text("note"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("wallet_entries_pro").on(t.proId, t.id),
+    check("wallet_entries_kind", sql`${t.kind} in ('topup','lead_charge','refund','bonus','adjustment')`),
+    check("wallet_entries_balance_nonneg", sql`${t.balanceAfterMinor} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Conversations + immutable messages, one thread per (request, pro)
+// ---------------------------------------------------------------------------
+
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => serviceRequests.id, { onDelete: "cascade" }),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => users.id),
+    // The pro's user id, cached so a message sender check needs no join.
+    proUserId: uuid("pro_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastMessageAt: ts("last_message_at"),
+    customerLastReadSeq: bigint("customer_last_read_seq", { mode: "number" }).notNull().default(0),
+    proLastReadSeq: bigint("pro_last_read_seq", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("conversations_request_pro").on(t.requestId, t.proId),
+    index("conversations_customer_activity").on(t.customerId, t.lastMessageAt),
+    index("conversations_pro_activity").on(t.proUserId, t.lastMessageAt),
+    check("conversations_distinct_parties", sql`${t.customerId} <> ${t.proUserId}`),
+  ],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("messages_seq").on(t.seq),
+    index("messages_conversation_seq").on(t.conversationId, t.seq),
+    check("messages_body_len", sql`char_length(${t.body}) between 1 and 2000`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Reviews: a customer rates a pro after a job (one per request)
+// ---------------------------------------------------------------------------
+
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => serviceRequests.id),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => users.id),
+    stars: smallint("stars").notNull(),
+    comment: text("comment"),
+    // Optional pro reply (one, editable).
+    proReply: text("pro_reply"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("reviews_one_per_request").on(t.requestId),
+    index("reviews_pro").on(t.proId, t.createdAt),
+    check("reviews_stars_range", sql`${t.stars} between 1 and 5`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Reports (lightweight moderation queue): report a pro, request or message
+// ---------------------------------------------------------------------------
+
+export const REPORT_TARGETS = ["pro", "request", "message"] as const;
+export const REPORT_REASONS = ["spam", "scam", "harassment", "inappropriate", "off_platform", "other"] as const;
+export const REPORT_STATUSES = ["open", "reviewed", "dismissed"] as const;
+
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id),
+    targetType: text("target_type", { enum: REPORT_TARGETS }).notNull(),
+    targetId: uuid("target_id").notNull(),
+    reason: text("reason", { enum: REPORT_REASONS }).notNull(),
+    details: text("details"),
+    status: text("status", { enum: REPORT_STATUSES }).notNull().default("open"),
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedAt: ts("reviewed_at"),
+    reviewNote: text("review_note"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("reports_status").on(t.status, t.createdAt),
+    uniqueIndex("reports_one_open").on(t.reporterId, t.targetType, t.targetId).where(sql`status = 'open'`),
+    check("reports_target", sql`${t.targetType} in ('pro','request','message')`),
+    check("reports_reason", sql`${t.reason} in ('spam','scam','harassment','inappropriate','off_platform','other')`),
+    check("reports_status_valid", sql`${t.status} in ('open','reviewed','dismissed')`),
+  ],
+);
