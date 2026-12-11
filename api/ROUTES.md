@@ -28,6 +28,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 ## Uploads (R2, no-custody) (`routes/uploads.ts`)
 - `POST /uploads/presign` (auth) `{ purpose: portfolio|job|kyc, contentType, ext? }` → `{ key, uploadUrl }`. Image types only (jpeg/png/webp); kyc also allows application/pdf (`400 unsupported_content_type`). Key is `<purpose>/<userId>/<uuid>.<ext>`; browser PUTs the bytes to `uploadUrl` (~5-min expiry).
 - `GET /uploads/url?key=` (auth) → `{ url }` presigned GET (~10-min). Only for keys the caller is entitled to: portfolio keys are public; any other key requires the caller to own the key's `<userId>` segment (`403 not_entitled`).
+- `GET /uploads/public?key=` (public, **portfolio keys only**) → `302` redirect to a freshly presigned GET (~10-min). For rendering portfolio photos on logged-out public browse/profile views via `<img src>`. Non-`portfolio/` keys are rejected (`403 not_entitled`); job/kyc keys never served here.
 
 ## Chat (`routes/chat.ts`)
 - `POST /requests/:id/conversation` (auth) body `{ proId? }` → `201 { conversation }`. Starts/returns the thread between the request's customer and a pro that has an **unlocked** lead on it. Pro caller: proId resolved from their profile. Customer caller (owns request): must pass `proId`. `409 unlock_lead_first`, `404 request|pro`.

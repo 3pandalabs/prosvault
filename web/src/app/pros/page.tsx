@@ -6,6 +6,25 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { BadgeCheck, MapPin } from "lucide-react";
 import { api, type Category, type Country, type Pro } from "@/lib/api";
 import { Badge, Button, Card, Input, Select, Spinner, Stars } from "@/components/ui";
+import { ProPhoto } from "@/components/ProPhoto";
+
+function CardThumb({ pro }: { pro: Pro }) {
+  const key = pro.photoKeys[0];
+  return (
+    <div className="relative mb-3 aspect-video w-full overflow-hidden rounded-lg bg-bg-subtle">
+      <div className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-fg-muted/50">
+        {pro.businessName.charAt(0).toUpperCase()}
+      </div>
+      {key && (
+        <ProPhoto
+          photoKey={key}
+          alt={`${pro.businessName} work sample`}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+    </div>
+  );
+}
 
 function Browse() {
   const router = useRouter();
@@ -89,6 +108,7 @@ function Browse() {
           {pros.map((p) => (
             <Link key={p.id} href={`/pros/${p.id}`}>
               <Card className="h-full transition-colors hover:border-accent">
+                <CardThumb pro={p} />
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{p.businessName}</h3>
                   {p.verified && (
