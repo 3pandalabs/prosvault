@@ -276,6 +276,10 @@ export const serviceRequests = pgTable(
 // wallet only when PAYMENTS_ENABLED (charge_minor records what it cost; 0 free).
 export const LEAD_STATUSES = ["available", "unlocked", "passed", "expired"] as const;
 
+// Why an unlocked lead's charge was credited back ("Fair Shot" lead refund, A1).
+// ghosted = customer never replied within the window; the others are invalid leads.
+export const LEAD_REFUND_REASONS = ["ghosted", "invalid_contact", "duplicate", "withdrawn", "other"] as const;
+
 export const leads = pgTable(
   "leads",
   {
@@ -290,6 +294,11 @@ export const leads = pgTable(
     unlockedAt: ts("unlocked_at"),
     // What unlocking cost, minor units (0 when free / payments off). Immutable once set.
     chargeMinor: minor("charge_minor").notNull().default(0),
+    // Lead refund (A1): when the unlock charge was credited back, and why. Null =
+    // not refunded. Set once; a refund re-credits chargeMinor via a "refund" ledger
+    // entry. Stays status='unlocked' — refundedAt is the refund signal.
+    refundedAt: ts("refunded_at"),
+    refundReason: text("refund_reason", { enum: LEAD_REFUND_REASONS }),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -297,6 +306,15 @@ export const leads = pgTable(
     index("leads_pro_status").on(t.proId, t.status, t.createdAt),
     check("leads_status", sql`${t.status} in ('available','unlocked','passed','expired')`),
     check("leads_charge_nonneg", sql`${t.chargeMinor} >= 0`),
+    check(
+      "leads_refund_reason",
+      sql`${t.refundReason} is null or ${t.refundReason} in ('ghosted','invalid_contact','duplicate','withdrawn','other')`,
+    ),
+    // A refund must carry a reason, and vice versa.
+    check(
+      "leads_refund_consistent",
+      sql`(${t.refundedAt} is null) = (${t.refundReason} is null)`,
+    ),
   ],
 );
 

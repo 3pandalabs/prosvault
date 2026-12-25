@@ -116,6 +116,9 @@ function leadView(lead: LeadRow, r: RequestRow, cat: { slug: string; name: strin
     status: lead.status,
     createdAt: lead.createdAt.toISOString(),
     chargeMinor: lead.chargeMinor,
+    // Lead refund (A1): non-null once the unlock charge was credited back.
+    refundedAt: lead.refundedAt?.toISOString() ?? null,
+    refundReason: lead.refundReason,
     priceToUnlockMinor: leadPriceMinor(r.country, leadPriceOverride),
     request: {
       id: r.id,

@@ -4,8 +4,9 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { proProfiles, users } from "../db/schema.js";
-import { notFound } from "../lib/errors.js";
+import { LEAD_REFUND_REASONS, leads, proProfiles, users } from "../db/schema.js";
+import { conflict, notFound } from "../lib/errors.js";
+import { refundLeadTx, sweepGhostedLeads } from "../lib/leadRefund.js";
 import { presignGet } from "../lib/r2.js";
 import { num, ratio } from "../lib/stats.js";
 
@@ -284,6 +285,45 @@ export async function adminRoutes(fastify: FastifyInstance) {
   app.post("/admin/pros/:id/reject", { preHandler: guard, schema: { params: z.object({ id: UUID }) } }, async (req) => {
     return decide(req.params.id, "rejected");
   });
+
+  // Lead refund ("Fair Shot", A1): credit an unlocked lead's charge back to the pro.
+  // Flag a single lead invalid (bad contact, duplicate, withdrawn job) and refund it.
+  // 404 if the lead doesn't exist; 409 if it isn't unlocked or is already refunded.
+  app.post(
+    "/admin/leads/:id/refund",
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: UUID }),
+        body: z.object({ reason: z.enum(LEAD_REFUND_REASONS).default("invalid_contact"), note: z.string().max(500).optional() }),
+      },
+    },
+    async (req) => {
+      await db.transaction(async (tx) => {
+        const [lead] = await tx
+          .select({ id: leads.id, status: leads.status, refundedAt: leads.refundedAt })
+          .from(leads)
+          .where(eq(leads.id, req.params.id))
+          .for("update")
+          .limit(1);
+        if (!lead) throw notFound("lead");
+        if (lead.status !== "unlocked") throw conflict("lead_not_unlocked");
+        if (lead.refundedAt) throw conflict("lead_already_refunded");
+        await refundLeadTx(tx, lead.id, req.body.reason, req.body.note);
+      });
+      return { refunded: true };
+    },
+  );
+
+  // Refund all currently-ghosted leads (customer never replied within `hours`, default
+  // 72). No scheduler exists yet, so a reviewer runs this; safe to call repeatedly.
+  app.post(
+    "/admin/leads/refund-ghosted",
+    { preHandler: guard, schema: { body: z.object({ hours: z.coerce.number().int().min(1).max(720).optional() }).optional() } },
+    async (req) => {
+      return sweepGhostedLeads(req.body?.hours);
+    },
+  );
 }
 
 async function decide(proId: string, verification: "verified" | "rejected") {
