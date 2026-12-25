@@ -45,6 +45,8 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /admin/kyc?status=pending|verified|rejected|unverified` → `{ pros: [{ id, businessName, country, city, verification, verifiedAt, createdAt, user:{id,email,displayName}, idProofKey, idProofUrl (presigned GET) }] }`.
 - `POST /admin/pros/:id/verify` → `{ pro }`; sets `verification='verified'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
 - `POST /admin/pros/:id/reject` → `{ pro }`; sets `verification='rejected'`, `verifiedAt=now`. Only a `pending` pro (`404` otherwise).
+- `POST /admin/leads/:id/refund` `{ reason(ghosted|invalid_contact|duplicate|withdrawn|other, default invalid_contact), note? }` → `{ refunded:true }`. Lead refund ("Fair Shot", A1): credits the lead's `chargeMinor` back to the pro via a `refund` wallet_entries row and sets `leads.refunded_at`/`refund_reason`. Only an `unlocked`, not-yet-refunded lead: `404` if no such lead, `409 lead_not_unlocked|lead_already_refunded`. While `PAYMENTS_ENABLED=false` the credit is a 0-amount ledger row (unlocks are free).
+- `POST /admin/leads/refund-ghosted` `{ hours?(1-720, default 72) }` → `{ refunded:(count), leadIds[] }`. Refunds every currently-ghosted lead (status `unlocked`, not refunded, `unlocked_at` older than `hours`, and the customer never replied — no responded quote and no customer-authored message in the (request,pro) thread). No scheduler exists yet, so a reviewer runs this; idempotent and safe to repeat. Each lead refunded in its own transaction.
 - `GET /admin/stats` → platform-wide dashboard aggregates (a few filtered-count queries, no N+1). Shape:
   - `users`: `{ total (excl. deleted), emailVerified, byCountry:{IN,US}, newLast7d, newLast30d }`
   - `pros`: `{ total, active, paused, verified, pendingKyc, unverified, byCountry:{IN,US}, withNoLeads (never fanned a lead), newLast7d }`
@@ -64,7 +66,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /requests/:id/close` (auth, owner) → `{ request }`.
 
 ## Leads (pro side) (`routes/leads.ts`)
-- `GET /leads/mine?status=` (auth=pro) → `{ leads[], paymentsEnabled, walletBalanceMinor }`. Contact null until unlocked.
+- `GET /leads/mine?status=` (auth=pro) → `{ leads[], paymentsEnabled, walletBalanceMinor }`. Contact null until unlocked. Each lead carries `refundedAt`/`refundReason` (non-null once its unlock charge was credited back — see admin lead refund).
 - `POST /leads/:id/unlock` (auth=pro) → `{ lead, contact, request }`. Charges wallet only if `PAYMENTS_ENABLED` (else free). Idempotent. `402 insufficient_credits` / `409 lead_not_available|request_not_open`.
 - `POST /leads/:id/pass` (auth=pro) → `{ lead }`.
 
@@ -80,7 +82,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /reviews/:id/reply` (auth=pro owner) `{ reply }` → `{ review }`.
 
 ## Wallet (`routes/wallet.ts`)
-- `GET /wallet` (auth=pro) → `{ balanceMinor, currency, paymentsEnabled, minTopupMinor, gstRateBps, entries[] }`. `gstRateBps` is the top-up GST rate (IN only; US = 0), for client-side preview.
+- `GET /wallet` (auth=pro) → `{ balanceMinor, currency, paymentsEnabled, minTopupMinor, gstRateBps, entries[] }`. `gstRateBps` is the top-up GST rate (IN only; US = 0), for client-side preview. `entries[]` includes `refund` rows (lead refunds / Fair Shot) alongside `topup`/`lead_charge`.
 - `POST /wallet/topup` (auth=pro) `{ amountMinor }` → `{ topupId, provider("razorpay"|"stripe"), currency, amountMinor, gstMinor, totalMinor, gstRateBps, redirectUrl, razorpay:{keyId,orderId}|null, stripe:{checkoutUrl}|null }`. Creates a pending `wallet_topups` row + a gateway intent. The pro is charged `totalMinor` (= `amountMinor` + GST; GST only for IN) and credited `amountMinor` on the webhook. Returns `409 payments_disabled` when `PAYMENTS_ENABLED` is off **or** the region's gateway keys are unset; `400 below_min_topup` under the region minimum.
 - `GET /wallet/invoices` (auth=pro) → `{ currency, gstNumber, invoices: [{ id, invoiceNumber, provider, amountMinor, gstMinor, totalMinor, gstRateBps, paidAt }] }`. The pro's paid top-ups (GST invoices for IN), newest first.
 
