@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { categories, proCategories, proProfiles, reviews, users } from "../db/schema.js";
+import { categories, proCategories, proProfiles, reviews, savedPros, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { isValidUsHandle, normalizeHandle, PAY_RAILS, type UsRail } from "../lib/paymentRail.js";
@@ -255,6 +255,35 @@ export async function proRoutes(fastify: FastifyInstance) {
       pro: proPublicView(pro, await categoriesOfPro(pro.id)),
       reviews: recent.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     };
+  });
+
+  // A3: toggle saving/shortlisting a pro. Any logged-in user. Returns the new state.
+  app.post("/pros/:id/save", { preHandler: requireAuth, schema: { params: z.object({ id: UUID }) } }, async (req) => {
+    const [pro] = await db.select({ id: proProfiles.id }).from(proProfiles).where(eq(proProfiles.id, req.params.id)).limit(1);
+    if (!pro) throw notFound("pro");
+    const saved = await db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(savedPros)
+        .where(and(eq(savedPros.userId, req.userId!), eq(savedPros.proId, pro.id)))
+        .returning({ userId: savedPros.userId });
+      if (removed.length) return false; // was saved → unsaved now
+      await tx.insert(savedPros).values({ userId: req.userId!, proId: pro.id }).onConflictDoNothing();
+      return true;
+    });
+    return { saved };
+  });
+
+  // A3: the caller's saved pros (public view), newest-saved first.
+  app.get("/me/saved-pros", { preHandler: requireAuth }, async (req) => {
+    const rows = await db
+      .select({ pro: proProfiles })
+      .from(savedPros)
+      .innerJoin(proProfiles, eq(proProfiles.id, savedPros.proId))
+      .where(eq(savedPros.userId, req.userId!))
+      .orderBy(desc(savedPros.createdAt))
+      .limit(200);
+    const catMap = await categoriesByProIds(rows.map((r) => r.pro.id));
+    return { pros: rows.map((r) => proPublicView(r.pro, catMap.get(r.pro.id) ?? [])) };
   });
 }
 

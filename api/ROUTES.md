@@ -12,6 +12,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 
 ## Me (`routes/users.ts`)
 - `GET /me` (auth) → `{ user, pro: {id,status}|null }`.
+- `GET /me/saved-pros` (auth) → `{ pros: [public view] }`. A3: the caller's saved/shortlisted pros, newest-saved first (toggle via `POST /pros/:id/save`).
 - `PATCH /me` (auth) `{ displayName?, phone?, timezone? }` → `{ user }`.
 - `POST /me/delete` (auth) → `204`. Soft-deletes the caller: sets `deletedAt`, anonymises the email to a unique tombstone (`deleted+<id>@deleted.prosvault`, so the real address can re-register) and blanks `displayName`/`phone`, drops the user's sessions, and refuses the access token immediately.
 - `POST /me/push-tokens` (auth) `{ token, platform(ios|android) }` → `204`. Registers the caller's Expo push token (`lib/push.ts`); upserts on the token and **reassigns it to the caller** (a shared device follows the current user), refreshing `lastSeenAt`. `400 invalid_push_token` if `token` isn't an `ExponentPushToken[...]`/`ExpoPushToken[...]`.
@@ -28,6 +29,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /pros?country=IN|US&category=&city=&q=&verifiedOnly=&limit=&offset=` (public) → `{ pros: [public view] }`.
 - `GET /pros/sitemap` (public, no auth, no PII) → `{ pros: [{ id, updatedAt }] }`. Every `status='active'` pro (newest-updated first, capped 5000); consumed by the web `sitemap.ts` to list crawlable `/pros/<id>` profiles. Declared before `/pros/:id` so the static path matches.
 - `GET /pros/:id` (public) → `{ pro, reviews[] }`. (Returns a pro regardless of status; the web profile page is server-rendered + noindexes paused pros.)
+- `POST /pros/:id/save` (auth) → `{ saved: boolean }`. A3: toggles saving/shortlisting the pro for the caller; returns the new state. `404 pro` if no such pro.
 - **Public pro view (C1 tiers)** — the pro object in `GET /pros`, `/pros/:id` (and the owner view) now includes a derived `tier` (`"top" | null`) + `responseTime: { fast, responded }`. **Top Pro** = `ratingAvg ≥ 4.8` AND `ratingCount ≥ 5` AND `respondedLeadsCount ≥ 5` AND `fastResponseCount/respondedLeadsCount ≥ 0.8`. The two counters (`pro_profiles.responded_leads_count`/`fast_response_count`) are bumped in the quote-create transaction: every quote bumps `responded`, and `fast` too if sent within `RESPONSE_SLA_HOURS` (24h) of the lead unlock. Tier is derived in `proPublicView`, not stored.
 
 ## Uploads (R2, no-custody) (`routes/uploads.ts`)

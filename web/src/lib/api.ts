@@ -292,6 +292,8 @@ export const api = {
   browsePros: (q: Record<string, string | number | boolean | undefined>) =>
     request<{ pros: Pro[] }>(`/pros?${qs(q)}`, { auth: false }),
   getPro: (id: string) => request<{ pro: Pro; reviews: Review[] }>(`/pros/${id}`, { auth: false }),
+  savePro: (id: string) => request<{ saved: boolean }>(`/pros/${id}/save`, { method: "POST" }),
+  savedPros: () => request<{ pros: Pro[] }>("/me/saved-pros"),
 
   // requests
   postRequest: (b: Record<string, unknown>) => request<{ request: ServiceRequest; matchedPros: number }>("/requests", { body: b }),
