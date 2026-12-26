@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, Hammer, LogOut, Shield } from "lucide-react";
+import { ChevronDown, Hammer, LogOut, Shield, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/session";
 import { Button } from "./ui";
 
@@ -50,9 +50,20 @@ export function Header() {
                 </button>
                 {open && (
                   <div
-                    className="absolute right-0 mt-1 w-44 rounded-lg border border-line bg-card py-1 shadow-lg"
+                    className="absolute right-0 mt-1 w-56 rounded-lg border border-line bg-card py-1 shadow-lg"
                     onMouseLeave={() => setOpen(false)}
                   >
+                    <div className="border-b border-line px-3 py-2">
+                      <p className="truncate text-sm font-medium text-fg">{me.user.displayName}</p>
+                      <p className="truncate text-xs text-fg-muted">{me.user.email}</p>
+                    </div>
+                    <Link
+                      href="/profile"
+                      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-bg-subtle"
+                      onClick={() => setOpen(false)}
+                    >
+                      <UserIcon className="h-4 w-4" /> Profile
+                    </Link>
                     <Link href="/dashboard" className="block px-3 py-2 text-sm hover:bg-bg-subtle" onClick={() => setOpen(false)}>
                       Dashboard
                     </Link>
