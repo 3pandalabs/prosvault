@@ -1,28 +1,37 @@
-"use client";
-
+// Public pro profile — server-rendered so crawlers get real HTML + metadata and
+// a true 404 for a missing pro. Interactive bits (photos) are client islands.
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { notFound } from "next/navigation";
 import { BadgeCheck, MapPin } from "lucide-react";
-import { api, type Pro, type Review } from "@/lib/api";
-import { Alert, Badge, Button, Card, Spinner, Stars } from "@/components/ui";
+import { Badge, Button, Card, Stars } from "@/components/ui";
 import { ProPhoto } from "@/components/ProPhoto";
+import { getProServer } from "@/lib/apiServer";
 
-export default function ProProfilePage() {
-  const id = String(useParams().id);
-  const [data, setData] = useState<{ pro: Pro; reviews: Review[] } | null>(null);
-  const [notFound, setNotFound] = useState(false);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const data = await getProServer(id).catch(() => null);
+  if (!data) return { title: "Pro not found — ProsVault" };
+  const { pro } = data;
+  const cats = pro.categories.map((c) => c.name).join(", ");
+  const title = `${pro.businessName}${cats ? ` — ${cats}` : ""} in ${pro.city} | ProsVault`;
+  const base =
+    pro.bio?.trim() ||
+    `${pro.businessName}${cats ? `: ${cats.toLowerCase()}` : ""} in ${pro.city}. ${pro.rating.count} review${pro.rating.count === 1 ? "" : "s"}, ${pro.jobsCompleted} jobs completed. Get a free quote on ProsVault.`;
+  return {
+    title,
+    description: base.slice(0, 300),
+    alternates: { canonical: `/pros/${id}` },
+    openGraph: { title, description: base.slice(0, 300), url: `/pros/${id}`, type: "profile" },
+    // Keep paused pros reachable by direct link but out of the index.
+    robots: pro.status === "active" ? undefined : { index: false, follow: true },
+  };
+}
 
-  useEffect(() => {
-    api
-      .getPro(id)
-      .then(setData)
-      .catch(() => setNotFound(true));
-  }, [id]);
-
-  if (notFound) return <main className="mx-auto max-w-2xl px-4 py-12"><Alert>This pro could not be found.</Alert></main>;
-  if (!data) return <Spinner />;
-
+export default async function ProProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const data = await getProServer(id).catch(() => null);
+  if (!data) notFound();
   const { pro, reviews } = data;
   const firstCat = pro.categories[0]?.slug;
 

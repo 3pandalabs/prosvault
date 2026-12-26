@@ -228,6 +228,19 @@ export async function proRoutes(fastify: FastifyInstance) {
     },
   );
 
+  // Lightweight listing for the web sitemap: every active pro's id + last-updated.
+  // Public, no auth, no PII — just what sitemap.ts needs to enumerate public
+  // profiles (/pros/<id>). Static path, declared before /pros/:id so it matches.
+  app.get("/pros/sitemap", async () => {
+    const rows = await db
+      .select({ id: proProfiles.id, updatedAt: proProfiles.updatedAt })
+      .from(proProfiles)
+      .where(eq(proProfiles.status, "active"))
+      .orderBy(desc(proProfiles.updatedAt))
+      .limit(5000);
+    return { pros: rows.map((r) => ({ id: r.id, updatedAt: r.updatedAt.toISOString() })) };
+  });
+
   // Public profile + recent reviews.
   app.get("/pros/:id", { schema: { params: z.object({ id: UUID }) } }, async (req) => {
     const [pro] = await db.select().from(proProfiles).where(eq(proProfiles.id, req.params.id)).limit(1);

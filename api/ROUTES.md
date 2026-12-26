@@ -26,7 +26,8 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `PATCH /pros/me` (auth) same fields optional (+ `status`) → `{ pro }`.
 - `POST /pros/me/kyc` (auth=pro) `{ idProofKey }` (an `/uploads/presign` purpose=kyc key the caller owns) → `{ pro }`; sets `verification='pending'`, stores the key. `400 invalid_id_proof_key`, `409 already_verified`.
 - `GET /pros?country=IN|US&category=&city=&q=&verifiedOnly=&limit=&offset=` (public) → `{ pros: [public view] }`.
-- `GET /pros/:id` (public) → `{ pro, reviews[] }`.
+- `GET /pros/sitemap` (public, no auth, no PII) → `{ pros: [{ id, updatedAt }] }`. Every `status='active'` pro (newest-updated first, capped 5000); consumed by the web `sitemap.ts` to list crawlable `/pros/<id>` profiles. Declared before `/pros/:id` so the static path matches.
+- `GET /pros/:id` (public) → `{ pro, reviews[] }`. (Returns a pro regardless of status; the web profile page is server-rendered + noindexes paused pros.)
 
 ## Uploads (R2, no-custody) (`routes/uploads.ts`)
 - `POST /uploads/presign` (auth) `{ purpose: portfolio|job|kyc, contentType, ext? }` → `{ key, uploadUrl }`. Image types only (jpeg/png/webp); kyc also allows application/pdf (`400 unsupported_content_type`). Key is `<purpose>/<userId>/<uuid>.<ext>`; browser PUTs the bytes to `uploadUrl` (~5-min expiry).
