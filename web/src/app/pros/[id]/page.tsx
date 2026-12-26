@@ -14,7 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!data) return { title: "Pro not found — ProsVault" };
   const { pro } = data;
   const cats = pro.categories.map((c) => c.name).join(", ");
-  const title = `${pro.businessName}${cats ? ` — ${cats}` : ""} in ${pro.city} | ProsVault`;
+  // No "| ProsVault" here — the root layout's title template already appends "— ProsVault".
+  const title = `${pro.businessName}${cats ? ` — ${cats}` : ""} in ${pro.city}`;
   const base =
     pro.bio?.trim() ||
     `${pro.businessName}${cats ? `: ${cats.toLowerCase()}` : ""} in ${pro.city}. ${pro.rating.count} review${pro.rating.count === 1 ? "" : "s"}, ${pro.jobsCompleted} jobs completed. Get a free quote on ProsVault.`;
@@ -56,8 +57,8 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
               <MapPin className="h-3.5 w-3.5" /> {pro.city}
             </p>
           </div>
-          <Link href={`/post${firstCat ? `?category=${firstCat}` : ""}`}>
-            <Button>Get a quote</Button>
+          <Link href={`/post?pro=${pro.id}${firstCat ? `&category=${firstCat}` : ""}`}>
+            <Button>Contact this pro</Button>
           </Link>
         </div>
 

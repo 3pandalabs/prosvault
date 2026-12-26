@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { api, type Category, errorMessage } from "@/lib/api";
+import { api, type Category, type Pro, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/session";
 import { ImageUploader } from "@/components/ImageUploader";
 import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
@@ -31,6 +31,9 @@ function PostForm() {
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
   const [done, setDone] = useState<{ requestId: string; matched: number } | null>(null);
+  // B1 direct contact: when ?pro=<id> is present, this request goes to that one pro.
+  const [targetPro, setTargetPro] = useState<Pro | null>(null);
+  const proId = params.get("pro");
 
   // Auth gate
   useEffect(() => {
@@ -60,6 +63,18 @@ function PostForm() {
       })
       .catch(() => setCats([]));
   }, [params]);
+
+  // Load the targeted pro (direct contact) and default the category to one they serve.
+  useEffect(() => {
+    if (!proId) return;
+    api
+      .getPro(proId)
+      .then((d) => {
+        setTargetPro(d.pro);
+        setCategoryId((v) => v || d.pro.categories[0]?.id || "");
+      })
+      .catch(() => {});
+  }, [proId]);
 
   const grouped = useMemo(() => {
     const home = (cats ?? []).filter((c) => c.groupKey === "home");
@@ -92,6 +107,7 @@ function PostForm() {
         contactName,
         contactPhone,
         turnstileToken: token || undefined,
+        targetProId: proId || undefined,
       });
       setDone({ requestId: r.request.id, matched: r.matchedPros });
     } catch (e) {
@@ -107,7 +123,9 @@ function PostForm() {
       <main className="mx-auto max-w-lg px-4 py-12">
         <Card>
           <Alert tone="success">
-            Your job is posted — {done.matched} {done.matched === 1 ? "pro" : "pros"} matched. You&apos;ll get quotes as they respond.
+            {targetPro
+              ? `Your request was sent to ${targetPro.businessName}. You'll get a quote if they respond.`
+              : `Your job is posted — ${done.matched} ${done.matched === 1 ? "pro" : "pros"} matched. You'll get quotes as they respond.`}
           </Alert>
           <div className="mt-4 flex gap-2">
             <Link href={`/dashboard/requests/${done.requestId}`}>
@@ -124,8 +142,18 @@ function PostForm() {
 
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
-      <h1 className="mb-2 text-2xl font-semibold">Post a job</h1>
-      <p className="mb-6 text-sm text-fg-muted">It&apos;s free. Local pros will send you quotes.</p>
+      <h1 className="mb-2 text-2xl font-semibold">{targetPro ? `Contact ${targetPro.businessName}` : "Post a job"}</h1>
+      <p className="mb-6 text-sm text-fg-muted">
+        {targetPro ? "Send your job to this pro — only they'll see it." : "It's free. Local pros will send you quotes."}
+      </p>
+
+      {targetPro && (
+        <div className="mb-4">
+          <Alert tone="info">
+            You&apos;re contacting <strong>{targetPro.businessName}</strong> directly — only they&apos;ll see this request.
+          </Alert>
+        </div>
+      )}
 
       {!verified && (
         <div className="mb-4">
@@ -156,20 +184,30 @@ function PostForm() {
           <Field label="Category" htmlFor="cat">
             <Select id="cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
               <option value="">Choose a service…</option>
-              <optgroup label="Home services">
-                {grouped.home.map((c) => (
+              {targetPro ? (
+                targetPro.categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
-                ))}
-              </optgroup>
-              <optgroup label="Professional">
-                {grouped.pro.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </optgroup>
+                ))
+              ) : (
+                <>
+                  <optgroup label="Home services">
+                    {grouped.home.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Professional">
+                    {grouped.pro.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </>
+              )}
             </Select>
           </Field>
           <Field label="Title" htmlFor="title" hint="A short summary, e.g. “Fix leaking kitchen tap”.">
@@ -219,7 +257,7 @@ function PostForm() {
           </div>
           {turnstileEnabled && <Turnstile action="post_job" onToken={setToken} />}
           <Button type="submit" loading={busy} disabled={!verified} className="mt-2 w-full">
-            Post job & get quotes
+            {targetPro ? `Send request to ${targetPro.businessName}` : "Post job & get quotes"}
           </Button>
         </form>
       </Card>
