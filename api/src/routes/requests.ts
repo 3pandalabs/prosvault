@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { categories, leads, proProfiles, quotes, serviceRequests, users } from "../db/schema.js";
+import { categories, leads, proCategories, proProfiles, quotes, serviceRequests, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { matchProsForRequest } from "../lib/matching.js";
@@ -44,6 +44,9 @@ export async function requestRoutes(fastify: FastifyInstance) {
           contactName: z.string().trim().min(1).max(120),
           contactPhone: z.string().trim().min(7).max(20),
           turnstileToken: z.string().max(2048).optional(),
+          // B1 direct contact: when set, the request is sent to this ONE pro
+          // (a single targeted lead) instead of fanning out to matching pros.
+          targetProId: UUID.optional(),
         }),
       },
     },
@@ -60,6 +63,27 @@ export async function requestRoutes(fastify: FastifyInstance) {
       if (!u) throw notFound("account");
       const [cat] = await db.select({ id: categories.id }).from(categories).where(and(eq(categories.id, b.categoryId), eq(categories.active, true))).limit(1);
       if (!cat) throw invalid("unknown_category");
+
+      // B1 direct contact: validate the chosen pro the same way the matcher would
+      // have (active, same country, offers the category, not self) — since we're
+      // bypassing matchProsForRequest and targeting them directly.
+      if (b.targetProId) {
+        const [tp] = await db
+          .select({ userId: proProfiles.userId, country: proProfiles.country, status: proProfiles.status })
+          .from(proProfiles)
+          .where(eq(proProfiles.id, b.targetProId))
+          .limit(1);
+        if (!tp) throw notFound("pro");
+        if (tp.userId === req.userId) throw invalid("cannot_contact_self");
+        if (tp.status !== "active") throw invalid("pro_unavailable");
+        if (tp.country !== u.country) throw invalid("pro_other_country");
+        const [offers] = await db
+          .select({ categoryId: proCategories.categoryId })
+          .from(proCategories)
+          .where(and(eq(proCategories.proId, b.targetProId), eq(proCategories.categoryId, b.categoryId)))
+          .limit(1);
+        if (!offers) throw invalid("pro_category_mismatch");
+      }
 
       const { request, proIds } = await db.transaction(async (tx) => {
         const [r] = await tx
@@ -83,7 +107,12 @@ export async function requestRoutes(fastify: FastifyInstance) {
             expiresAt: new Date(Date.now() + REQUEST_TTL_DAYS * 24 * 60 * 60 * 1000),
           })
           .returning();
-        const proIds = await matchProsForRequest(tx, { country: r.country, categoryId: r.categoryId, city: r.city, area: r.area, customerId: r.customerId });
+        // Direct contact targets the one chosen pro (a single lead); otherwise fan
+        // out to matching pros. Either way it's a brand-new request, so the single
+        // insert can't collide on the (request, pro) unique index.
+        const proIds = b.targetProId
+          ? [b.targetProId]
+          : await matchProsForRequest(tx, { country: r.country, categoryId: r.categoryId, city: r.city, area: r.area, customerId: r.customerId });
         if (proIds.length) {
           await tx.insert(leads).values(proIds.map((proId) => ({ requestId: r.id, proId })));
         }

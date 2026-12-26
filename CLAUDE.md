@@ -24,7 +24,7 @@ Hostnames, **all under one first label** (Cloudflare's per-app cert depends on i
 
 - A pro never sees a customer's contact until the lead is **unlocked**; unlock is the only place a lead charge happens, and it is idempotent (re-unlocking never re-charges).
 - `wallet_entries` is append-only and its `balance_after_minor` is never negative; every balance change goes through `applyWalletDelta` inside a transaction that locks the pro row `FOR UPDATE`.
-- One job request fans out to at most `MAX_LEADS_PER_REQUEST` pros (`lib/matching.ts`).
+- One job request fans out to at most `MAX_LEADS_PER_REQUEST` pros (`lib/matching.ts`). A **direct-contact** request (`POST /requests` with `targetProId`, B1) creates its own new request with a single targeted lead — it bypasses the matcher but stays within this cap (one lead).
 - At most one live quote per (request, pro) (`quotes_one_active` partial unique index).
 - 404 (not 403) for anything outside the caller's ownership (someone else's request/lead/quote).
 
