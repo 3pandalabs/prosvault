@@ -77,6 +77,9 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
   - `topCategories`: `[{ slug, name, count }]` (top 5 by request count); `topCities`: `[{ city, count }]` (top 5)
   - `recent`: `{ signups:[{displayName,country,createdAt}], requests:[{title,city,status,createdAt}] }` (last 5 each; no PII beyond display name)
 
+## Intake (E2) (`routes/intake.ts`)
+- `POST /intake/classify` (public, rate-limited) `{ text, country? }` → `{ suggestions: [{ categoryId, slug, name, score }] (top 3, may be empty), title, description }`. "Describe your problem" → a deterministic keyword classifier (`lib/intake.ts`, no external LLM) suggests categories and drafts a title; the web post form prefills from it.
+
 ## Requests / jobs (`routes/requests.ts`)
 - `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken?, targetProId? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push + WhatsApp/SMS, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget. (A5: WhatsApp for IN / SMS for US via Twilio, fail-soft — off unless `TWILIO_*` set.)
   - **B1 direct contact**: when `targetProId` is set, the request is sent to that ONE pro (a single targeted lead, `matchedPros: 1`) instead of fanning out. The pro is validated like the matcher would (active, same country, offers the `categoryId`, not the caller): `404 pro` if no such pro; `400 cannot_contact_self|pro_unavailable|pro_other_country|pro_category_mismatch`. Contact is still revealed only on unlock (never auto-revealed); exempt from `MAX_LEADS_PER_REQUEST` since it's one lead on its own new request.
