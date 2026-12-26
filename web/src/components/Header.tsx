@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, Hammer, Heart, LogOut, Shield, User as UserIcon } from "lucide-react";
+import { ChevronDown, Gift, Hammer, Heart, LogOut, Shield, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/session";
 import { Button } from "./ui";
 
@@ -66,6 +66,9 @@ export function Header() {
                     </Link>
                     <Link href="/saved" className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-bg-subtle" onClick={() => setOpen(false)}>
                       <Heart className="h-4 w-4" /> Saved pros
+                    </Link>
+                    <Link href="/refer" className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-bg-subtle" onClick={() => setOpen(false)}>
+                      <Gift className="h-4 w-4" /> Refer &amp; earn
                     </Link>
                     <Link href="/dashboard" className="block px-3 py-2 text-sm hover:bg-bg-subtle" onClick={() => setOpen(false)}>
                       Dashboard

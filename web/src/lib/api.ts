@@ -269,10 +269,18 @@ const MESSAGE_COPY: Record<string, string> = {
   not_entitled: "You don't have access to that file.",
 };
 
+export interface ReferralInfo {
+  code: string;
+  link: string;
+  rewardLeads: { referrer: number; referred: number };
+  stats: { invited: number; qualified: number; earnedMinor: number };
+  referrals: { id: string; name: string; status: "pending" | "qualified"; earnedMinor: number; qualifiedAt: string | null; createdAt: string }[];
+}
+
 // --- typed endpoints -------------------------------------------------------
 export const api = {
   // auth
-  signup: (b: { email: string; password: string; displayName: string; phone: string; country: Country; turnstileToken?: string }) =>
+  signup: (b: { email: string; password: string; displayName: string; phone: string; country: Country; turnstileToken?: string; referralCode?: string }) =>
     request<AuthResponse>("/auth/signup", { body: b, auth: false }),
   login: (b: { email: string; password: string }) => request<AuthResponse>("/auth/login", { body: b, auth: false }),
   logout: (refreshToken: string) => request<void>("/auth/logout", { body: { refreshToken } }),
@@ -281,6 +289,7 @@ export const api = {
     request<{ user: User }>("/me", { method: "PATCH", body: b }),
   verifyEmail: (token: string) => request<{ emailVerified: boolean }>("/auth/verify-email", { body: { token }, auth: false }),
   resendVerify: () => request<void>("/auth/verify-email/resend", { method: "POST" }),
+  referral: () => request<ReferralInfo>("/me/referral"),
   requestReset: (email: string) => request<void>("/auth/password-reset/request", { body: { email }, auth: false }),
   confirmReset: (token: string, password: string) => request<void>("/auth/password-reset/confirm", { body: { token, password }, auth: false }),
 

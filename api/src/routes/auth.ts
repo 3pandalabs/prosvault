@@ -11,6 +11,7 @@ import { passwordResetTokens, sessions, users } from "../db/schema.js";
 import { env } from "../env.js";
 import { actionMail, mailerConfigured, sendMail } from "../lib/mailer.js";
 import { notifyNewUser } from "../lib/newUserAlert.js";
+import { applyReferralAtSignup, ensureReferralCode } from "../lib/referral.js";
 import { userView } from "../lib/users.js";
 import { sendVerificationEmail, verifyEmailToken } from "../lib/emailVerification.js";
 import { DomainError } from "../lib/errors.js";
@@ -74,6 +75,8 @@ export async function authRoutes(fastify: FastifyInstance) {
           phone: phoneSchema,
           country: countrySchema,
           turnstileToken: z.string().max(2048).optional(),
+          // E3: invite code the signup came through (?ref=CODE). Best-effort.
+          referralCode: z.string().trim().max(32).optional(),
         }),
       },
     },
@@ -100,6 +103,12 @@ export async function authRoutes(fastify: FastifyInstance) {
         (msg) => req.log.warn({ userId: user.id }, msg),
         { send: sendMail, configured: mailerConfigured },
       );
+      // E3: mint this user's own invite code, and record who referred them (both
+      // best-effort — neither may fail the signup).
+      void ensureReferralCode(user.id).catch((err) => req.log.warn({ err, userId: user.id }, "mint referral code failed"));
+      if (b.referralCode) {
+        void applyReferralAtSignup(user.id, b.referralCode).catch((err) => req.log.warn({ err, userId: user.id }, "apply referral failed"));
+      }
       if (verifyMailBudget()) {
         await sendVerificationEmail(user, (msg) => req.log.info({ userId: user.id }, msg)).catch((err) =>
           req.log.warn({ err }, "verification email failed"),

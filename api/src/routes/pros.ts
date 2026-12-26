@@ -9,6 +9,7 @@ import { assertEmailVerified } from "../lib/emailVerification.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { isValidUsHandle, normalizeHandle, PAY_RAILS, type UsRail } from "../lib/paymentRail.js";
 import { type CategoryRef, proByUser, proOwnerView, proPublicView } from "../lib/pros.js";
+import { settleReferralsForNewPro } from "../lib/referral.js";
 import { UPI_VPA_RE } from "../lib/upi.js";
 
 const UUID = z.string().uuid();
@@ -107,6 +108,9 @@ export async function proRoutes(fastify: FastifyInstance) {
           })
           .returning();
         await tx.insert(proCategories).values(cats.map((c) => ({ proId: p.id, categoryId: c.id })));
+        // E3: a new pro is the referral-qualifying event — settle both legs here,
+        // in the same tx, so a referral reward and the profile commit atomically.
+        await settleReferralsForNewPro(tx, req.userId!, p.id, p.country, (m) => req.log.info({ proId: p.id }, m));
         return p;
       });
       return reply.code(201).send({ pro: proOwnerView(pro, cats) });
