@@ -72,7 +72,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 
 ## Leads (pro side) (`routes/leads.ts`)
 - `GET /leads/mine?status=` (auth=pro) → `{ leads[], paymentsEnabled, walletBalanceMinor }`. Contact null until unlocked. Each lead carries `refundedAt`/`refundReason` (non-null once its unlock charge was credited back — see admin lead refund) and `othersOnLead` (how many other pros also got this lead — B5).
-- `POST /leads/:id/unlock` (auth=pro) → `{ lead, contact, request }`. Charges wallet only if `PAYMENTS_ENABLED` (else free). Idempotent. `402 insufficient_credits` / `409 lead_not_available|request_not_open`.
+- `POST /leads/:id/unlock` (auth=pro) → `{ lead:{..,priceMinor}, contact, request }`. **A2 charge-on-response: unlocking is always FREE.** It freezes the would-be price on the lead (`price_minor` = `PAYMENTS_ENABLED ? leadPrice : 0`); the pro is debited that amount only when the customer first responds — the **accept / decline / customer-message** handlers fire a deferred, fire-and-forget charge (`lib/leadCharge.ts`, idempotent via `leads.charged_at`; never blocks the customer). Idempotent unlock. `409 lead_not_available|request_not_open`. `GET /leads/mine` leads expose `priceMinor` + `chargedAt`. _Note: fully-correct behaviour once payments are on needs a reserve-at-unlock/held-balance model so a broke pro can never leave a charge unfired — deferred as the payments-on prerequisite._
 - `POST /leads/:id/pass` (auth=pro) → `{ lead }`.
 
 ## Quotes (`routes/quotes.ts`)
