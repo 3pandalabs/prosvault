@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { api, type Category, type Pro, errorMessage } from "@/lib/api";
+import { Sparkles } from "lucide-react";
+import { api, type Category, type IntakeResult, type Pro, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/session";
 import { ImageUploader } from "@/components/ImageUploader";
 import { Turnstile, turnstileEnabled } from "@/components/Turnstile";
-import { Alert, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
 
 function PostForm() {
   const router = useRouter();
@@ -34,6 +35,10 @@ function PostForm() {
   // B1 direct contact: when ?pro=<id> is present, this request goes to that one pro.
   const [targetPro, setTargetPro] = useState<Pro | null>(null);
   const proId = params.get("pro");
+  // E2 AI intake: describe-your-problem → suggested category + drafted title.
+  const [intakeText, setIntakeText] = useState("");
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<IntakeResult["suggestions"] | null>(null);
 
   // Auth gate
   useEffect(() => {
@@ -84,6 +89,22 @@ function PostForm() {
 
   const country = me?.user.country ?? "IN";
   const verified = me?.user.emailVerified ?? false;
+
+  async function describe() {
+    if (intakeText.trim().length < 3) return;
+    setIntakeBusy(true);
+    try {
+      const r = await api.classifyIntake(intakeText, country);
+      setSuggestions(r.suggestions);
+      if (r.suggestions[0]) setCategoryId(r.suggestions[0].categoryId);
+      setTitle((v) => v || r.title);
+      setDescription((v) => v || r.description);
+    } catch {
+      /* non-fatal — the form still works manually */
+    } finally {
+      setIntakeBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -172,6 +193,44 @@ function PostForm() {
             {resent && <span className="ml-1">Sent.</span>}
           </Alert>
         </div>
+      )}
+
+      {!targetPro && (
+        <Card className="mb-4 border-accent/40 bg-accent/5">
+          <label htmlFor="intake" className="flex items-center gap-2 text-sm font-medium">
+            <Sparkles className="h-4 w-4 text-accent-strong" /> Describe your problem and we&apos;ll fill this in
+          </label>
+          <Textarea
+            id="intake"
+            rows={2}
+            value={intakeText}
+            onChange={(e) => setIntakeText(e.target.value)}
+            maxLength={2000}
+            placeholder="e.g. My kitchen tap is leaking and the drain is clogged"
+            className="mt-2"
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" loading={intakeBusy} disabled={intakeText.trim().length < 3} onClick={describe}>
+              Suggest category &amp; title
+            </Button>
+            {suggestions?.length === 0 && <span className="text-sm text-fg-muted">No match — pick a category below.</span>}
+            {suggestions?.map((s) => (
+              <button
+                key={s.categoryId}
+                type="button"
+                onClick={() => setCategoryId(s.categoryId)}
+                className={`rounded-full border px-3 py-1 text-sm ${categoryId === s.categoryId ? "border-accent bg-accent text-accent-fg" : "border-line hover:border-accent"}`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+          {suggestions && suggestions.length > 0 && (
+            <p className="mt-2 flex items-center gap-1 text-xs text-fg-muted">
+              <Badge tone="accent">Suggested</Badge> We filled the category, title and details below — edit anything before posting.
+            </p>
+          )}
+        </Card>
       )}
 
       <Card>

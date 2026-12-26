@@ -96,6 +96,13 @@ export type CustomerBooking = Booking & {
 };
 export type ProBooking = Booking & { categoryName: string; customerName: string; contact: { name: string; phone: string } };
 
+// E2 AI intake
+export type IntakeResult = {
+  suggestions: { categoryId: string; slug: string; name: string; score: number }[];
+  title: string;
+  description: string;
+};
+
 export type Timing = "urgent" | "within_week" | "flexible";
 export type RequestStatus = "open" | "matched" | "closed" | "expired";
 export type ServiceRequest = {
@@ -348,6 +355,10 @@ export const api = {
   getPro: (id: string) => request<{ pro: Pro; reviews: Review[] }>(`/pros/${id}`, { auth: false }),
   savePro: (id: string) => request<{ saved: boolean }>(`/pros/${id}/save`, { method: "POST" }),
   savedPros: () => request<{ pros: Pro[] }>("/me/saved-pros"),
+
+  // E2 AI intake
+  classifyIntake: (text: string, country?: Country) =>
+    request<IntakeResult>("/intake/classify", { body: { text, country }, auth: false }),
 
   // requests
   postRequest: (b: Record<string, unknown>) => request<{ request: ServiceRequest; matchedPros: number }>("/requests", { body: b }),
