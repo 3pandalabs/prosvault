@@ -25,8 +25,20 @@ export default function OnboardPage() {
   const [payUpiVpa, setPayUpiVpa] = useState("");
   const [payRail, setPayRail] = useState<UsRail>("venmo");
   const [payHandle, setPayHandle] = useState("");
+  const [radiusKm, setRadiusKm] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoErr, setGeoErr] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  function detectLocation() {
+    setGeoErr("");
+    if (!navigator.geolocation) return setGeoErr("Location isn't available in this browser.");
+    navigator.geolocation.getCurrentPosition(
+      (p) => setCoords({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => setGeoErr("Couldn't get your location — you can skip this."),
+    );
+  }
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login?next=/pro/onboard");
@@ -96,6 +108,9 @@ export default function OnboardPage() {
         categoryIds: [...picked],
         photoKeys,
         ...payout,
+        ...(coords && radiusKm && Number(radiusKm) > 0
+          ? { baseLat: coords.lat, baseLng: coords.lng, serviceRadiusKm: Math.round(Number(radiusKm)) }
+          : {}),
       });
       // Optional: if they attached an ID, submit it for verification now.
       if (idProofKeys[0]) await api.submitKyc(idProofKeys[0]).catch(() => {});
@@ -129,6 +144,22 @@ export default function OnboardPage() {
           <Field label={country === "US" ? "ZIP codes served (comma-separated)" : "Areas / PIN codes served (comma-separated)"} htmlFor="areas" hint="Optional. Jobs in these, or your city, match you.">
             <Input id="areas" value={serviceAreas} onChange={(e) => setServiceAreas(e.target.value)} />
           </Field>
+
+          <div className="mb-4 rounded-lg border border-line p-3">
+            <p className="text-sm font-medium">Match by distance (optional)</p>
+            <p className="mb-2 text-xs text-fg-muted">Set your base location + how far you travel, and we&apos;ll match nearby jobs even outside your listed areas.</p>
+            <div className="flex items-end gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={detectLocation}>
+                {coords ? "Location set ✓" : "Use my location"}
+              </Button>
+              <div className="w-32">
+                <Field label="Radius (km)" htmlFor="radius">
+                  <Input id="radius" inputMode="numeric" value={radiusKm} onChange={(e) => setRadiusKm(e.target.value)} placeholder="e.g. 15" />
+                </Field>
+              </div>
+            </div>
+            {geoErr && <p className="mt-1 text-xs text-fg-muted">{geoErr}</p>}
+          </div>
 
           <div className="mb-4">
             <p className="mb-1.5 text-sm font-medium">Services you offer</p>
