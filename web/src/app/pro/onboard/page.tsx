@@ -26,6 +26,7 @@ export default function OnboardPage() {
   const [payRail, setPayRail] = useState<UsRail>("venmo");
   const [payHandle, setPayHandle] = useState("");
   const [radiusKm, setRadiusKm] = useState("");
+  const [radiusUnit, setRadiusUnit] = useState<"km" | "miles">("km");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geoErr, setGeoErr] = useState("");
   const [err, setErr] = useState("");
@@ -56,6 +57,11 @@ export default function OnboardPage() {
   useEffect(() => {
     api.categories().then((r) => setCats(r.categories)).catch(() => setCats([]));
   }, []);
+
+  // Default the distance unit to the pro's region (miles in the US, km elsewhere).
+  useEffect(() => {
+    if (me) setRadiusUnit(me.user.country === "US" ? "miles" : "km");
+  }, [me]);
 
   function toggle(id: string) {
     setPicked((s) => {
@@ -109,7 +115,12 @@ export default function OnboardPage() {
         photoKeys,
         ...payout,
         ...(coords && radiusKm && Number(radiusKm) > 0
-          ? { baseLat: coords.lat, baseLng: coords.lng, serviceRadiusKm: Math.round(Number(radiusKm)) }
+          ? {
+              baseLat: coords.lat,
+              baseLng: coords.lng,
+              // The API stores km; convert if the pro entered miles.
+              serviceRadiusKm: Math.round(Number(radiusKm) * (radiusUnit === "miles" ? 1.60934 : 1)),
+            }
           : {}),
       });
       // Optional: if they attached an ID, submit it for verification now.
@@ -152,9 +163,17 @@ export default function OnboardPage() {
               <Button type="button" size="sm" variant="outline" onClick={detectLocation}>
                 {coords ? "Location set ✓" : "Use my location"}
               </Button>
-              <div className="w-32">
-                <Field label="Radius (km)" htmlFor="radius">
-                  <Input id="radius" inputMode="numeric" value={radiusKm} onChange={(e) => setRadiusKm(e.target.value)} placeholder="e.g. 15" />
+              <div className="w-24">
+                <Field label="Radius" htmlFor="radius">
+                  <Input id="radius" inputMode="numeric" value={radiusKm} onChange={(e) => setRadiusKm(e.target.value)} placeholder={radiusUnit === "miles" ? "e.g. 10" : "e.g. 15"} />
+                </Field>
+              </div>
+              <div className="w-24">
+                <Field label="Unit" htmlFor="radius-unit">
+                  <Select id="radius-unit" value={radiusUnit} onChange={(e) => setRadiusUnit(e.target.value as "km" | "miles")}>
+                    <option value="km">km</option>
+                    <option value="miles">miles</option>
+                  </Select>
                 </Field>
               </div>
             </div>
@@ -201,6 +220,9 @@ export default function OnboardPage() {
           <p className="mb-1.5 text-sm font-medium">How customers pay you</p>
           <p className="mb-2 text-xs text-fg-muted">
             Customers pay you directly — ProsVault never holds this money. You can add this later too.
+            {country === "IN"
+              ? " Your account is in India, so this is a UPI ID."
+              : " Your account is in the US, so this is a peer-to-peer payment app."}
           </p>
           {country === "IN" ? (
             <Field label="UPI ID (VPA)" htmlFor="upi">
