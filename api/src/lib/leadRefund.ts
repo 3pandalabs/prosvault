@@ -44,6 +44,10 @@ export async function findGhostedLeadIds(cutoffHours: number, limit = 500): Prom
       and(
         eq(leads.status, "unlocked"),
         isNull(leads.refundedAt),
+        // A2: only leads that were actually charged are worth refunding. Under
+        // charge-on-response an un-responded (ghosted) lead is never charged, so
+        // this makes the sweep a correct no-op for it rather than a 0 refund.
+        isNotNull(leads.chargedAt),
         sql`${leads.unlockedAt} < now() - make_interval(hours => ${cutoffHours})`,
         notExists(
           db.select({ x: sql`1` }).from(quotes).where(and(eq(quotes.leadId, leads.id), isNotNull(quotes.respondedAt))),

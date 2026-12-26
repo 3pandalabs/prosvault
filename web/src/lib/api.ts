@@ -99,6 +99,8 @@ export type Lead = {
   chargeMinor: number;
   priceToUnlockMinor: number;
   othersOnLead: number;
+  priceMinor: number;
+  chargedAt: string | null;
   request: {
     id: string;
     title: string;

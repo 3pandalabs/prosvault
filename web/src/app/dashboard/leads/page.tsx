@@ -162,18 +162,23 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
       {err && <div className="mt-3"><Alert>{err}</Alert></div>}
 
       {!unlocked ? (
-        <div className="mt-3 flex items-center gap-2">
-          {lead.status === "available" && (
-            <>
+        lead.status === "available" && (
+          <div className="mt-3">
+            <div className="flex items-center gap-2">
               <Button size="sm" loading={busy} onClick={unlock}>
-                Unlock {paymentsEnabled ? `· ${formatMinor(lead.priceToUnlockMinor, r.country)}` : "· Free"}
+                Unlock · Free
               </Button>
               <Button size="sm" variant="ghost" loading={busy} onClick={pass}>
                 Pass
               </Button>
-            </>
-          )}
-        </div>
+            </div>
+            {paymentsEnabled && (
+              <p className="mt-1.5 text-xs text-fg-muted">
+                Free to unlock — you&apos;re only charged {formatMinor(lead.priceToUnlockMinor, r.country)} if the customer replies.
+              </p>
+            )}
+          </div>
+        )
       ) : (
         <div className="mt-3 rounded-lg bg-bg-subtle p-3">
           {contact && (

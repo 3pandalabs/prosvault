@@ -50,6 +50,13 @@
       "when": 1798312600273,
       "tag": "0006_friendly_machine_man",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798313326850,
+      "tag": "0007_ambitious_network",
+      "breakpoints": true
     }
   ]
 }
