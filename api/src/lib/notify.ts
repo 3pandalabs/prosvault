@@ -17,6 +17,7 @@ import { env } from "../env.js";
 import { actionMail, mailerConfigured, sendMail, type Mail } from "./mailer.js";
 import { sendPush, tokensForUser, type PushMessage } from "./push.js";
 import { formatMinor } from "./region.js";
+import { sendSms, smsConfigured } from "./sms.js";
 
 type Log = (msg: string) => void;
 
@@ -48,6 +49,17 @@ async function emailOf(userId: string): Promise<string | null> {
     .limit(1);
   if (!u || u.deletedAt) return null;
   return u.email;
+}
+
+/** email + phone + country for a live (non-deleted) user, or null. */
+async function contactOf(userId: string): Promise<{ email: string; phone: string; country: string } | null> {
+  const [u] = await db
+    .select({ email: users.email, phone: users.phone, country: users.country, deletedAt: users.deletedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!u || u.deletedAt) return null;
+  return { email: u.email, phone: u.phone, country: u.country };
 }
 
 /**
@@ -99,7 +111,7 @@ export function notifyNewLead(request: NewLeadRequest, proIds: string[], log: Lo
     const categoryName = cat?.name ?? "A service";
     // Each matched pro's user (skip the actor/customer and deleted accounts).
     const rows = await db
-      .select({ userId: proProfiles.userId, email: users.email })
+      .select({ userId: proProfiles.userId, email: users.email, phone: users.phone, country: users.country })
       .from(proProfiles)
       .innerJoin(users, eq(users.id, proProfiles.userId))
       .where(and(inArray(proProfiles.id, proIds), isNull(users.deletedAt)));
@@ -116,12 +128,15 @@ export function notifyNewLead(request: NewLeadRequest, proIds: string[], log: Lo
       body: `${categoryName} in ${request.city} — ${request.title}`,
       data: { kind: "lead", requestId: request.id },
     };
+    // Short WhatsApp (IN) / SMS (US) alert — fail-soft, off unless Twilio is set.
+    const smsBody = `New ProsVault job: ${categoryName} in ${request.city} — ${request.title}. Open your leads to quote: ${url}`;
 
     const mails: Mail[] = [];
     for (const r of rows) {
       if (r.userId === request.customerId) continue; // never notify the actor
       mails.push(actionMail(r.email, "New job matching your services", body, "View this lead", url, "You're getting this because the job matches your ProsVault service area and categories."));
       void sendPush(await tokensForUser(r.userId), push, log).catch((err) => log(`lead push failed: ${String(err)}`));
+      if (smsConfigured()) void sendSms(r.phone, smsBody, r.country, log).catch((err) => log(`lead sms failed: ${String(err)}`));
     }
     if (mails.length && mailerConfigured()) {
       void sendMail(mails, log).then(
@@ -151,8 +166,9 @@ export type QuoteEvent = {
 export function notifyNewQuote(e: QuoteEvent, actorUserId: string, log: Log): void {
   background(async () => {
     if (e.customerId === actorUserId) return;
-    const email = await emailOf(e.customerId);
-    if (!email) return;
+    const c = await contactOf(e.customerId);
+    if (!c) return;
+    const email = c.email;
     const [pro] = await db.select({ businessName: proProfiles.businessName }).from(proProfiles).where(eq(proProfiles.id, e.proId)).limit(1);
     const biz = pro?.businessName ?? "A pro";
     const price = priceText(e.priceMinMinor, e.priceMaxMinor, e.country);
@@ -167,6 +183,10 @@ export function notifyNewQuote(e: QuoteEvent, actorUserId: string, log: Log): vo
       data: { kind: "quote", requestId: e.requestId },
     };
     deliver(e.customerId, email, mail, push, log);
+    if (smsConfigured() && c.phone) {
+      const smsBody = `New quote on "${e.requestTitle}" — ${biz} quoted ${price}. View & hire on ProsVault: ${url}`;
+      void sendSms(c.phone, smsBody, c.country, log).catch((err) => log(`quote sms failed: ${String(err)}`));
+    }
   }, log);
 }
 
