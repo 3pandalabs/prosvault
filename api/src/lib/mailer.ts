@@ -1,8 +1,9 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../env.js";
 
-// Production sends over SMTP (Gmail app password, SMTP_* in env.ts): the shared
-// org gateway has no verified sender for ProsVault yet. The gateway path stays
+// Production sends over SMTP (SMTP_* in env.ts). The From address is
+// EMAIL_FROM_ADDRESS when set (a Brevo-verified sender on the authenticated domain,
+// e.g. prosvault@3pandalabs.com), otherwise SMTP_USER. The org MAILER gateway stays
 // as the fallback when SMTP is unset. Templates stay in this app.
 //
 // EVERY send fails soft: logged and counted, never thrown. No user action may
@@ -36,7 +37,7 @@ function smtp(): Transporter {
 }
 
 async function sendViaSmtp(messages: Mail[], log: (msg: string) => void): Promise<SendResult> {
-  const from = { name: env.EMAIL_FROM_NAME || "ProsVault", address: env.SMTP_USER };
+  const from = { name: env.EMAIL_FROM_NAME || "ProsVault", address: env.EMAIL_FROM_ADDRESS || env.SMTP_USER };
   let delivered = 0;
   let failed = 0;
   for (const m of messages) {
