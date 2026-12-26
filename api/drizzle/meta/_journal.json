@@ -71,6 +71,13 @@
       "when": 1798314768547,
       "tag": "0009_acoustic_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798315438149,
+      "tag": "0010_adorable_archangel",
+      "breakpoints": true
     }
   ]
 }

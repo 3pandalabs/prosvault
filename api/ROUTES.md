@@ -34,7 +34,17 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /pros/me/auto-quote` (auth=pro) → `{ rule: { enabled, priceMinMinor, priceMaxMinor, message, categoryIds, updatedAt } | null }`. B2: the caller-pro's Instant-Match rule.
 - `PUT /pros/me/auto-quote` (auth=pro) `{ enabled, priceMinMinor, priceMaxMinor?, message?, categoryIds? }` → `{ rule }`. B2: upsert (one per pro). `categoryIds` must be a subset of the pro's own categories (empty = all) else `400 category_not_offered`; `400 price_max_below_min`. When a matching lead is later created, ProsVault auto-unlocks it (free, A2) and sends this quote on the pro's behalf (`lib/autoQuote.ts`), counting as a fast response (C1).
 - `DELETE /pros/me/auto-quote` (auth=pro) → `204`. B2: removes the rule.
+- `GET /pros/me/availability` (auth=pro) → `{ settings: { enabled, slotMinutes, priceMinor, leadTimeHours, horizonDays, note } | null, windows: [{ weekday(0=Sun), startMinute, endMinute }] }`. B3.
+- `PUT /pros/me/availability` (auth=pro) `{ enabled, slotMinutes(15–480), priceMinor?, leadTimeHours, horizonDays(1–90), note?, windows[] }` → `{ settings, windows }`. B3: upsert settings + replace all windows (times in the pro's timezone). `400 window_end_before_start`.
+- `GET /pros/:id/availability` (public) → `{ enabled: false }` when not bookable, else `{ enabled: true, tz, slotMinutes, priceMinor, note, country, slots: [ISO] }`. B3: open slot instants = weekly windows − busy bookings, within lead-time/horizon, in the pro's tz.
 - **Public pro view (C1 tiers)** — the pro object in `GET /pros`, `/pros/:id` (and the owner view) now includes a derived `tier` (`"top" | null`) + `responseTime: { fast, responded }`. **Top Pro** = `ratingAvg ≥ 4.8` AND `ratingCount ≥ 5` AND `respondedLeadsCount ≥ 5` AND `fastResponseCount/respondedLeadsCount ≥ 0.8`. The two counters (`pro_profiles.responded_leads_count`/`fast_response_count`) are bumped in the quote-create transaction: every quote bumps `responded`, and `fast` too if sent within `RESPONSE_SLA_HOURS` (24h) of the lead unlock. Tier is derived in `proPublicView`, not stored.
+
+## Bookings (B3, no-custody) (`routes/bookings.ts`)
+- `POST /pros/:id/book` (auth) `{ categoryId, startAt(ISO), note?, contactName, contactPhone }` → `201 { booking }`. Books a slot (status `requested`). Re-validates the slot server-side (window + lead-time/horizon in the pro's tz) and rejects overlaps. Errors: `404 pro`, `cannot_book_self`, `pro_other_country`, `409 booking_disabled`, `category_not_offered`, `slot_too_soon`/`slot_too_far`/`slot_unavailable`, `409 slot_taken`.
+- `GET /bookings/incoming` (auth=pro) → `{ bookings: [..., categoryName, customerName, contact{name,phone}] }`. The pro's bookings; customer contact revealed (they initiated it).
+- `GET /bookings/mine` (auth) → `{ bookings: [..., categoryName, businessName, payout, payment] }`. The customer's bookings; a **confirmed** one carries the pro's own no-custody `payout` (rail+handle) + a ready `payment` instruction (ProsVault never holds the money).
+- `POST /bookings/:id/confirm|decline|complete` (auth=pro) → `{ booking }`. confirm/decline act on `requested`; complete on `confirmed`. `409 booking_not_actionable`; `404 pro_profile`.
+- `POST /bookings/:id/cancel` (auth) → `{ booking }`. Either party, while `requested`/`confirmed`. `404 booking` if not a party.
 
 ## Uploads (R2, no-custody) (`routes/uploads.ts`)
 - `POST /uploads/presign` (auth) `{ purpose: portfolio|job|kyc, contentType, ext? }` → `{ key, uploadUrl }`. Image types only (jpeg/png/webp); kyc also allows application/pdf (`400 unsupported_content_type`). Key is `<purpose>/<userId>/<uuid>.<ext>`; browser PUTs the bytes to `uploadUrl` (~5-min expiry).
@@ -66,6 +76,9 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
   - `money` (populated even when `PAYMENTS_ENABLED=false`): `{ walletBalanceTotalMinor:{IN,US}, topupsCount:{IN,US}, topupsTotalMinor:{IN,US}, gstCollectedMinor:{IN,US} (paid top-ups), leadChargeRevenueMinor:{IN,US} (sum of -amount on wallet_entries kind=lead_charge) }`. All minor units; IN=INR, US=USD.
   - `topCategories`: `[{ slug, name, count }]` (top 5 by request count); `topCities`: `[{ city, count }]` (top 5)
   - `recent`: `{ signups:[{displayName,country,createdAt}], requests:[{title,city,status,createdAt}] }` (last 5 each; no PII beyond display name)
+
+## Intake (E2) (`routes/intake.ts`)
+- `POST /intake/classify` (public, rate-limited) `{ text, country? }` → `{ suggestions: [{ categoryId, slug, name, score }] (top 3, may be empty), title, description }`. "Describe your problem" → a deterministic keyword classifier (`lib/intake.ts`, no external LLM) suggests categories and drafts a title; the web post form prefills from it.
 
 ## Requests / jobs (`routes/requests.ts`)
 - `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken?, targetProId? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push + WhatsApp/SMS, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget. (A5: WhatsApp for IN / SMS for US via Twilio, fail-soft — off unless `TWILIO_*` set.)

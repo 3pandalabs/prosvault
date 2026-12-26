@@ -61,6 +61,48 @@ export type AutoQuoteRule = {
   updatedAt: string;
 };
 
+// B3 scheduling + no-custody booking
+export type BookingSettings = {
+  enabled: boolean;
+  slotMinutes: number;
+  priceMinor: number | null;
+  leadTimeHours: number;
+  horizonDays: number;
+  note: string;
+};
+export type AvailabilityWindow = { weekday: number; startMinute: number; endMinute: number };
+export type PublicAvailability =
+  | { enabled: false }
+  | { enabled: true; tz: string; slotMinutes: number; priceMinor: number | null; note: string; country: Country; slots: string[] };
+export type BookingStatus = "requested" | "confirmed" | "declined" | "cancelled" | "completed";
+export type Booking = {
+  id: string;
+  proId: string;
+  categoryId: string;
+  country: Country;
+  startAt: string;
+  endAt: string;
+  status: BookingStatus;
+  priceMinor: number | null;
+  note: string;
+  createdAt: string;
+};
+export type PaymentInstruction = { rail: string; link: string | null; text: string; handle: string; amountMinor: number };
+export type CustomerBooking = Booking & {
+  categoryName: string;
+  businessName: string;
+  payout: { rail: string; handle: string } | null;
+  payment: PaymentInstruction | null;
+};
+export type ProBooking = Booking & { categoryName: string; customerName: string; contact: { name: string; phone: string } };
+
+// E2 AI intake
+export type IntakeResult = {
+  suggestions: { categoryId: string; slug: string; name: string; score: number }[];
+  title: string;
+  description: string;
+};
+
 export type Timing = "urgent" | "within_week" | "flexible";
 export type RequestStatus = "open" | "matched" | "closed" | "expired";
 export type ServiceRequest = {
@@ -314,6 +356,10 @@ export const api = {
   savePro: (id: string) => request<{ saved: boolean }>(`/pros/${id}/save`, { method: "POST" }),
   savedPros: () => request<{ pros: Pro[] }>("/me/saved-pros"),
 
+  // E2 AI intake
+  classifyIntake: (text: string, country?: Country) =>
+    request<IntakeResult>("/intake/classify", { body: { text, country }, auth: false }),
+
   // requests
   postRequest: (b: Record<string, unknown>) => request<{ request: ServiceRequest; matchedPros: number }>("/requests", { body: b }),
   myRequests: () => request<{ requests: ServiceRequest[] }>("/requests/mine"),
@@ -357,6 +403,18 @@ export const api = {
   saveAutoQuote: (b: { enabled: boolean; priceMinMinor: number; priceMaxMinor?: number | null; message?: string; categoryIds?: string[] }) =>
     request<{ rule: AutoQuoteRule }>("/pros/me/auto-quote", { method: "PUT", body: b }),
   deleteAutoQuote: () => request<void>("/pros/me/auto-quote", { method: "DELETE" }),
+
+  // B3 availability + bookings
+  getAvailability: () => request<{ settings: BookingSettings | null; windows: AvailabilityWindow[] }>("/pros/me/availability"),
+  saveAvailability: (b: BookingSettings & { windows: AvailabilityWindow[] }) =>
+    request<{ settings: BookingSettings; windows: AvailabilityWindow[] }>("/pros/me/availability", { method: "PUT", body: b }),
+  proAvailability: (id: string) => request<PublicAvailability>(`/pros/${id}/availability`, { auth: false }),
+  book: (proId: string, b: { categoryId: string; startAt: string; note?: string; contactName: string; contactPhone: string }) =>
+    request<{ booking: Booking }>(`/pros/${proId}/book`, { body: b }),
+  myBookings: () => request<{ bookings: CustomerBooking[] }>("/bookings/mine"),
+  incomingBookings: () => request<{ bookings: ProBooking[] }>("/bookings/incoming"),
+  bookingAction: (id: string, action: "confirm" | "decline" | "complete" | "cancel") =>
+    request<{ booking: Booking }>(`/bookings/${id}/${action}`, { method: "POST" }),
 
   // chat
   startConversation: (requestId: string, proId?: string) =>

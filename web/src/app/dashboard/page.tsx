@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Briefcase, Inbox, MessageCircle, PlusCircle, Receipt, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { Briefcase, CalendarClock, Inbox, MessageCircle, PlusCircle, Receipt, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { api, type ServiceRequest } from "@/lib/api";
 import { useAuth } from "@/lib/session";
 import { Badge, Button, Card, Spinner } from "@/components/ui";
@@ -40,6 +40,11 @@ export default function DashboardPage() {
               <MessageCircle className="h-4 w-4" /> Messages
             </Button>
           </Link>
+          <Link href="/dashboard/bookings">
+            <Button variant="outline">
+              <CalendarClock className="h-4 w-4" /> Bookings
+            </Button>
+          </Link>
           <Link href="/post">
             <Button>
               <PlusCircle className="h-4 w-4" /> Post a job
@@ -72,6 +77,11 @@ export default function DashboardPage() {
                 <Link href="/dashboard/auto-quote">
                   <Button variant="outline" size="sm">
                     <Zap className="h-4 w-4" /> Auto-quote
+                  </Button>
+                </Link>
+                <Link href="/dashboard/availability">
+                  <Button variant="outline" size="sm">
+                    <CalendarClock className="h-4 w-4" /> Availability
                   </Button>
                 </Link>
                 <Link href="/pro/verify">

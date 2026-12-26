@@ -274,6 +274,67 @@ export function notifyNewMessage(e: MessageEvent, log: Log): void {
   }, log);
 }
 
+export type NewBookingEvent = {
+  bookingId: string;
+  proId: string;
+  /** The customer who booked (the actor — notify the PRO). */
+  customerId: string;
+  categoryName: string;
+  /** Slot, preformatted in the pro's timezone by the route. */
+  whenText: string;
+  priceText: string | null;
+};
+
+/** New booking request → the pro's user (B3). Actor is the customer. */
+export function notifyNewBooking(e: NewBookingEvent, log: Log): void {
+  background(async () => {
+    const [pro] = await db.select({ userId: proProfiles.userId }).from(proProfiles).where(eq(proProfiles.id, e.proId)).limit(1);
+    if (!pro || pro.userId === e.customerId) return;
+    const c = await contactOf(pro.userId);
+    if (!c) return;
+    const priceLine = e.priceText ? `\nPrice: ${e.priceText}` : "";
+    const body =
+      `You have a new booking request on ProsVault.\n\n${e.categoryName}\n${e.whenText}${priceLine}\n\n` +
+      `Open your bookings to confirm or decline. The customer pays you directly (ProsVault never holds that money).`;
+    const url = `${env.WEB_ORIGIN}/dashboard/bookings`;
+    const mail = actionMail(c.email, "New booking request", body, "View bookings", url, "You're getting this because a customer booked a slot with you on ProsVault.");
+    const push: PushMessage = { title: "New booking request", body: `${e.categoryName} — ${e.whenText}`, data: { kind: "booking", bookingId: e.bookingId } };
+    deliver(pro.userId, c.email, mail, push, log);
+    if (smsConfigured() && c.phone) {
+      void sendSms(c.phone, `New ProsVault booking: ${e.categoryName}, ${e.whenText}. Confirm or decline: ${url}`, c.country, log).catch((err) => log(`booking sms failed: ${String(err)}`));
+    }
+  }, log);
+}
+
+export type BookingDecisionEvent = {
+  bookingId: string;
+  proId: string;
+  /** The customer to notify. */
+  customerId: string;
+  status: "confirmed" | "declined" | "cancelled";
+  whenText: string;
+};
+
+/** Booking confirmed/declined/cancelled by the pro → the customer (B3). */
+export function notifyBookingDecision(e: BookingDecisionEvent, log: Log): void {
+  background(async () => {
+    const c = await contactOf(e.customerId);
+    if (!c) return;
+    const [pro] = await db.select({ businessName: proProfiles.businessName }).from(proProfiles).where(eq(proProfiles.id, e.proId)).limit(1);
+    const biz = pro?.businessName ?? "The pro";
+    const verb = e.status === "confirmed" ? "confirmed" : e.status === "declined" ? "declined" : "cancelled";
+    const extra =
+      e.status === "confirmed"
+        ? "\n\nOpen your bookings for how to pay them directly (ProsVault never holds that money)."
+        : "\n\nOpen your bookings to pick another time or pro.";
+    const body = `${biz} ${verb} your booking for ${e.whenText}.${extra}`;
+    const url = `${env.WEB_ORIGIN}/dashboard/bookings`;
+    const mail = actionMail(c.email, `Your booking was ${verb}`, body, "View bookings", url, "You're getting this because you booked a slot on ProsVault.");
+    const push: PushMessage = { title: `Booking ${verb}`, body: `${biz} — ${e.whenText}`, data: { kind: "booking", bookingId: e.bookingId } };
+    deliver(e.customerId, c.email, mail, push, log);
+  }, log);
+}
+
 /** First ~140 chars of a message, collapsed to one line, for a notification snippet. */
 export function messageSnippet(body: string): string {
   const one = body.replace(/\s+/g, " ").trim();
