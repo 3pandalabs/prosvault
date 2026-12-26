@@ -52,6 +52,14 @@ export type ProOwn = Pro & {
   baseLng: number | null;
 };
 export type Review = { id: string; stars: number; comment: string | null; proReply: string | null; createdAt: string };
+export type AutoQuoteRule = {
+  enabled: boolean;
+  priceMinMinor: number;
+  priceMaxMinor: number | null;
+  message: string;
+  categoryIds: string[];
+  updatedAt: string;
+};
 
 export type Timing = "urgent" | "within_week" | "flexible";
 export type RequestStatus = "open" | "matched" | "closed" | "expired";
@@ -344,6 +352,11 @@ export const api = {
 
   // kyc
   submitKyc: (idProofKey: string) => request<{ pro: ProOwn }>("/pros/me/kyc", { body: { idProofKey } }),
+  // B2 auto-quote
+  getAutoQuote: () => request<{ rule: AutoQuoteRule | null }>("/pros/me/auto-quote"),
+  saveAutoQuote: (b: { enabled: boolean; priceMinMinor: number; priceMaxMinor?: number | null; message?: string; categoryIds?: string[] }) =>
+    request<{ rule: AutoQuoteRule }>("/pros/me/auto-quote", { method: "PUT", body: b }),
+  deleteAutoQuote: () => request<void>("/pros/me/auto-quote", { method: "DELETE" }),
 
   // chat
   startConversation: (requestId: string, proId?: string) =>

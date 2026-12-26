@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Briefcase, Inbox, MessageCircle, PlusCircle, Receipt, ShieldCheck, Wallet } from "lucide-react";
+import { Briefcase, Inbox, MessageCircle, PlusCircle, Receipt, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { api, type ServiceRequest } from "@/lib/api";
 import { useAuth } from "@/lib/session";
 import { Badge, Button, Card, Spinner } from "@/components/ui";
@@ -67,6 +67,11 @@ export default function DashboardPage() {
                 <Link href="/dashboard/quotes">
                   <Button variant="outline" size="sm">
                     <Receipt className="h-4 w-4" /> My quotes
+                  </Button>
+                </Link>
+                <Link href="/dashboard/auto-quote">
+                  <Button variant="outline" size="sm">
+                    <Zap className="h-4 w-4" /> Auto-quote
                   </Button>
                 </Link>
                 <Link href="/pro/verify">
