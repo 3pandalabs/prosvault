@@ -46,6 +46,10 @@ const schema = z.object({
   SMTP_USER: optional,
   SMTP_PASS: optional,
   EMAIL_FROM_NAME: z.string().default("ProsVault"),
+  // Header From address. Unset -> falls back to SMTP_USER (e.g. a Gmail app-password
+  // account). Set to a Brevo-verified sender on the authenticated domain
+  // (prosvault@3pandalabs.com) to send branded instead of from the raw SMTP login.
+  EMAIL_FROM_ADDRESS: optional,
 
   // Where the web /contact form relays messages (Reply-To = the sender).
   OPS_EMAIL: z.string().default("support@3pandalabs.com"),
