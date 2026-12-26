@@ -453,6 +453,38 @@ export const quotes = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Auto-quote rules (B2 "Instant Match"): a pro pre-sets a price + message and
+// (optionally) which of their categories it applies to; when a matching lead is
+// created ProsVault auto-unlocks it and sends this quote on their behalf, so the
+// customer always gets a fast response. One rule per pro. The auto-quote goes
+// through the exact same unlock (free, A2) + quote path as a manual one, so the
+// charge-on-response, one-active-quote and response-time invariants all hold.
+// ---------------------------------------------------------------------------
+
+export const autoQuoteRules = pgTable(
+  "auto_quote_rules",
+  {
+    proId: uuid("pro_id")
+      .primaryKey()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(true),
+    // Quoted price band, minor units, in the pro's own currency.
+    priceMinMinor: minor("price_min_minor").notNull(),
+    priceMaxMinor: minor("price_max_minor"),
+    message: text("message").notNull().default(""),
+    // Which of the pro's categories the rule fires for; empty = all of them.
+    categoryIds: jsonb("category_ids").$type<string[]>().notNull().default([]),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check("auto_quote_price_nonneg", sql`${t.priceMinMinor} >= 0`),
+    check("auto_quote_price_order", sql`${t.priceMaxMinor} is null or ${t.priceMaxMinor} >= ${t.priceMinMinor}`),
+    check("auto_quote_category_ids_shape", sql`jsonb_typeof(${t.categoryIds}) = 'array'`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Pro wallet: append-only credit ledger (schema present from day one; charging
 // is gated by PAYMENTS_ENABLED). pro_profiles.wallet_balance_minor mirrors the
 // running sum; both move in one transaction.

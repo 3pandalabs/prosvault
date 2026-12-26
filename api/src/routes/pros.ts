@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { categories, proCategories, proProfiles, reviews, savedPros, users } from "../db/schema.js";
+import { autoQuoteRules, categories, proCategories, proProfiles, reviews, savedPros, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { isValidUsHandle, normalizeHandle, PAY_RAILS, type UsRail } from "../lib/paymentRail.js";
@@ -192,6 +192,69 @@ export async function proRoutes(fastify: FastifyInstance) {
     },
   );
 
+  // B2: read the caller-pro's auto-quote rule (null if none set).
+  app.get("/pros/me/auto-quote", { preHandler: requireAuth }, async (req) => {
+    const pro = await proByUser(req.userId!);
+    if (!pro) throw notFound("pro_profile");
+    const [rule] = await db.select().from(autoQuoteRules).where(eq(autoQuoteRules.proId, pro.id)).limit(1);
+    return { rule: rule ? autoQuoteView(rule) : null };
+  });
+
+  // B2: create/update the caller-pro's auto-quote rule (upsert, one per pro).
+  // categoryIds (if given) must be a subset of the pro's own categories; empty = all.
+  app.put(
+    "/pros/me/auto-quote",
+    {
+      preHandler: requireAuth,
+      schema: {
+        body: z.object({
+          enabled: z.boolean().default(true),
+          priceMinMinor: z.number().int().min(0).max(1_000_000_000),
+          priceMaxMinor: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+          message: z.string().trim().max(2000).optional(),
+          categoryIds: z.array(UUID).max(20).default([]),
+        }),
+      },
+    },
+    async (req) => {
+      const pro = await proByUser(req.userId!);
+      if (!pro) throw notFound("pro_profile");
+      const b = req.body;
+      const priceMaxMinor = b.priceMaxMinor ?? null;
+      if (priceMaxMinor !== null && priceMaxMinor < b.priceMinMinor) throw invalid("price_max_below_min");
+      if (b.categoryIds.length) {
+        const own = new Set((await categoriesOfPro(pro.id)).map((c) => c.id));
+        if (b.categoryIds.some((id) => !own.has(id))) throw invalid("category_not_offered");
+      }
+      const values = {
+        proId: pro.id,
+        enabled: b.enabled,
+        priceMinMinor: b.priceMinMinor,
+        priceMaxMinor,
+        message: b.message ?? "",
+        categoryIds: [...new Set(b.categoryIds)],
+        updatedAt: sql`now()` as unknown as Date,
+      };
+      const [rule] = await db
+        .insert(autoQuoteRules)
+        .values(values)
+        .onConflictDoUpdate({
+          target: autoQuoteRules.proId,
+          set: { enabled: values.enabled, priceMinMinor: values.priceMinMinor, priceMaxMinor, message: values.message, categoryIds: values.categoryIds, updatedAt: values.updatedAt },
+        })
+        .returning();
+      return { rule: autoQuoteView(rule) };
+    },
+  );
+
+  // B2: remove the caller-pro's auto-quote rule entirely.
+  app.delete("/pros/me/auto-quote", { preHandler: requireAuth }, async (req, reply) => {
+    const pro = await proByUser(req.userId!);
+    if (!pro) throw notFound("pro_profile");
+    await db.delete(autoQuoteRules).where(eq(autoQuoteRules.proId, pro.id));
+    return reply.code(204).send();
+  });
+
   // Public browse. Filter by country (required), category slug, city, free text.
   app.get(
     "/pros",
@@ -289,6 +352,18 @@ export async function proRoutes(fastify: FastifyInstance) {
     const catMap = await categoriesByProIds(rows.map((r) => r.pro.id));
     return { pros: rows.map((r) => proPublicView(r.pro, catMap.get(r.pro.id) ?? [])) };
   });
+}
+
+type AutoQuoteRow = typeof autoQuoteRules.$inferSelect;
+function autoQuoteView(r: AutoQuoteRow) {
+  return {
+    enabled: r.enabled,
+    priceMinMinor: r.priceMinMinor,
+    priceMaxMinor: r.priceMaxMinor,
+    message: r.message,
+    categoryIds: r.categoryIds,
+    updatedAt: r.updatedAt.toISOString(),
+  };
 }
 
 // Batch-load each pro's categories for a browse page.
