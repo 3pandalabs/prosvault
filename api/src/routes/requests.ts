@@ -112,7 +112,7 @@ export async function requestRoutes(fastify: FastifyInstance) {
         // insert can't collide on the (request, pro) unique index.
         const proIds = b.targetProId
           ? [b.targetProId]
-          : await matchProsForRequest(tx, { country: r.country, categoryId: r.categoryId, city: r.city, area: r.area, customerId: r.customerId });
+          : await matchProsForRequest(tx, { country: r.country, categoryId: r.categoryId, city: r.city, area: r.area, customerId: r.customerId, lat: r.lat, lng: r.lng });
         if (proIds.length) {
           await tx.insert(leads).values(proIds.map((proId) => ({ requestId: r.id, proId })));
         }
