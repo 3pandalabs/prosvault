@@ -33,6 +33,8 @@ export async function leadRoutes(fastify: FastifyInstance) {
           categorySlug: categories.slug,
           categoryName: categories.name,
           leadPriceOverride: categories.leadPriceMinorOverride,
+          // B5: how many OTHER pros also got this lead (same request, minus self).
+          othersOnLead: sql<number>`(select count(*) from ${leads} l2 where l2.request_id = ${leads.requestId}) - 1`,
         })
         .from(leads)
         .innerJoin(serviceRequests, eq(serviceRequests.id, leads.requestId))
@@ -41,7 +43,7 @@ export async function leadRoutes(fastify: FastifyInstance) {
         .orderBy(desc(leads.createdAt))
         .limit(100);
       return {
-        leads: rows.map((x) => leadView(x.lead, x.r, { slug: x.categorySlug, name: x.categoryName }, x.leadPriceOverride)),
+        leads: rows.map((x) => leadView(x.lead, x.r, { slug: x.categorySlug, name: x.categoryName }, x.leadPriceOverride, Number(x.othersOnLead))),
         paymentsEnabled: env.PAYMENTS_ENABLED,
         walletBalanceMinor: pro.walletBalanceMinor,
       };
@@ -109,7 +111,7 @@ export async function leadRoutes(fastify: FastifyInstance) {
 type LeadRow = typeof leads.$inferSelect;
 type RequestRow = typeof serviceRequests.$inferSelect;
 
-function leadView(lead: LeadRow, r: RequestRow, cat: { slug: string; name: string }, leadPriceOverride: number | null) {
+function leadView(lead: LeadRow, r: RequestRow, cat: { slug: string; name: string }, leadPriceOverride: number | null, othersOnLead = 0) {
   const unlocked = lead.status === "unlocked";
   return {
     id: lead.id,
@@ -119,6 +121,8 @@ function leadView(lead: LeadRow, r: RequestRow, cat: { slug: string; name: strin
     // Lead refund (A1): non-null once the unlock charge was credited back.
     refundedAt: lead.refundedAt?.toISOString() ?? null,
     refundReason: lead.refundReason,
+    // B5: other pros who also received this lead (never negative).
+    othersOnLead: Math.max(0, othersOnLead),
     priceToUnlockMinor: leadPriceMinor(r.country, leadPriceOverride),
     request: {
       id: r.id,

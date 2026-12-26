@@ -61,6 +61,7 @@ export default function MyQuotesPage() {
                   {q.priceMaxMinor != null && q.priceMaxMinor !== q.priceMinMinor
                     ? budgetLabel(q.priceMinMinor, q.priceMaxMinor, country)
                     : formatMinor(q.priceMinMinor, country)}
+                  {q.lineItems && q.lineItems.length > 0 ? ` · ${q.lineItems.length} items` : ""}
                   {" · "}
                   {new Date(q.createdAt).toLocaleDateString()}
                 </p>
