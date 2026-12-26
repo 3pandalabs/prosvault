@@ -93,8 +93,15 @@ export default function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">5. Cookies and analytics</h2>
           <p>
-            We use a small number of strictly necessary cookies / local storage to keep you signed in. We use
-            privacy-friendly, aggregate analytics to understand usage. We do not sell your personal data.
+            We use a small number of strictly necessary cookies / local storage to keep you signed in. We do not sell
+            your personal data.
+          </p>
+          <p>
+            <strong>Visit counts, in total only:</strong> we count visits to this site ourselves — the day, the first
+            section of the page, the referring site (for example a link from Instagram), the link&apos;s campaign tags,
+            approximate country and device type. We do not store your IP address, user agent, full URL or anything that
+            identifies you, we set no cookies for it, and we keep no record of any one visitor. Add{" "}
+            <code>?nocount=1</code> to any page URL to stop counting in your browser.
           </p>
         </section>
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { VisitTracker } from "@/components/VisitTracker";
 import { AuthProvider } from "@/lib/session";
 import { geistSans } from "@/lib/fonts";
 import { SITE_URL } from "@/lib/site";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className={`flex min-h-screen flex-col antialiased ${geistSans.variable}`}>
         <AuthProvider>
+          <VisitTracker />
           <Header />
           <div className="flex-1">{children}</div>
           <Footer />

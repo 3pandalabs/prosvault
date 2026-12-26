@@ -267,6 +267,8 @@ export const api = {
   login: (b: { email: string; password: string }) => request<AuthResponse>("/auth/login", { body: b, auth: false }),
   logout: (refreshToken: string) => request<void>("/auth/logout", { body: { refreshToken } }),
   me: () => request<Me>("/me"),
+  updateMe: (b: { displayName?: string; phone?: string; timezone?: string }) =>
+    request<{ user: User }>("/me", { method: "PATCH", body: b }),
   verifyEmail: (token: string) => request<{ emailVerified: boolean }>("/auth/verify-email", { body: { token }, auth: false }),
   resendVerify: () => request<void>("/auth/verify-email/resend", { method: "POST" }),
   requestReset: (email: string) => request<void>("/auth/password-reset/request", { body: { email }, auth: false }),
