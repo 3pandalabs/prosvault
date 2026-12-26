@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { Badge, Button, Card, Stars } from "@/components/ui";
+import { BookProPanel } from "@/components/BookProPanel";
 import { ProPhoto } from "@/components/ProPhoto";
 import { SaveProButton } from "@/components/SaveProButton";
 import { getProServer } from "@/lib/apiServer";
@@ -84,6 +85,8 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
           <p className="mt-3 text-sm text-fg-muted">Serves: {pro.serviceAreas.join(", ")}</p>
         )}
       </Card>
+
+      <BookProPanel proId={pro.id} country={pro.country} categories={pro.categories} />
 
       {pro.photoKeys.length > 0 && (
         <>

@@ -485,6 +485,102 @@ export const autoQuoteRules = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Scheduling + no-custody booking (B3, TaskRabbit-style). A pro publishes a weekly
+// availability (recurring windows, interpreted in the pro's timezone) and booking
+// settings; a customer picks a slot and books it. The service payment stays
+// NO-CUSTODY: a confirmed booking surfaces the pro's own UPI/P2P payout so the
+// customer pays them directly (lib/paymentRail.ts) — ProsVault never holds it.
+// ---------------------------------------------------------------------------
+
+// Per-pro booking configuration (one row per pro; absent/disabled = not bookable).
+export const proBookingSettings = pgTable(
+  "pro_booking_settings",
+  {
+    proId: uuid("pro_id")
+      .primaryKey()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    // Length of one bookable slot, minutes.
+    slotMinutes: integer("slot_minutes").notNull().default(60),
+    // Optional shown price for a slot, minor units (pro's currency). Null = "price on request".
+    priceMinor: minor("price_minor"),
+    // Minimum notice before a slot can be booked, and how far ahead booking is open.
+    leadTimeHours: integer("lead_time_hours").notNull().default(2),
+    horizonDays: integer("horizon_days").notNull().default(14),
+    note: text("note").notNull().default(""),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check("pro_booking_slot_pos", sql`${t.slotMinutes} between 15 and 480`),
+    check("pro_booking_price_nonneg", sql`${t.priceMinor} is null or ${t.priceMinor} >= 0`),
+    check("pro_booking_lead_nonneg", sql`${t.leadTimeHours} >= 0`),
+    check("pro_booking_horizon_pos", sql`${t.horizonDays} between 1 and 90`),
+  ],
+);
+
+// Recurring weekly availability windows (pro's timezone). weekday 0=Sunday..6=Saturday;
+// start/end are minutes from local midnight. Several rows per weekday are allowed.
+export const proAvailability = pgTable(
+  "pro_availability",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    weekday: smallint("weekday").notNull(),
+    startMinute: integer("start_minute").notNull(),
+    endMinute: integer("end_minute").notNull(),
+  },
+  (t) => [
+    index("pro_availability_pro").on(t.proId),
+    check("pro_availability_weekday", sql`${t.weekday} between 0 and 6`),
+    check("pro_availability_range", sql`${t.startMinute} >= 0 and ${t.endMinute} <= 1440 and ${t.endMinute} > ${t.startMinute}`),
+  ],
+);
+
+export const BOOKING_STATUSES = ["requested", "confirmed", "declined", "cancelled", "completed"] as const;
+
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => users.id),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+    country: text("country", { enum: COUNTRY_VALUES }).notNull(),
+    // The booked slot, absolute UTC instants (rendered in the pro's timezone).
+    startAt: ts("start_at").notNull(),
+    endAt: ts("end_at").notNull(),
+    status: text("status", { enum: BOOKING_STATUSES }).notNull().default("requested"),
+    // Shown price snapshot at booking time, minor units (pro's currency). Null = on request.
+    priceMinor: minor("price_minor"),
+    note: text("note").notNull().default(""),
+    // Customer contact snapshot, revealed to the pro (the customer initiated this booking).
+    contactName: text("contact_name").notNull(),
+    contactPhone: text("contact_phone").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("bookings_pro").on(t.proId, t.startAt),
+    index("bookings_customer").on(t.customerId, t.createdAt),
+    // At most one live booking per pro per exact start instant (double-tap guard;
+    // overlap beyond this is checked in the booking transaction).
+    uniqueIndex("bookings_pro_slot_active").on(t.proId, t.startAt).where(sql`status in ('requested','confirmed')`),
+    check("bookings_status", sql`${t.status} in ('requested','confirmed','declined','cancelled','completed')`),
+    check("bookings_time_order", sql`${t.endAt} > ${t.startAt}`),
+    check("bookings_price_nonneg", sql`${t.priceMinor} is null or ${t.priceMinor} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Pro wallet: append-only credit ledger (schema present from day one; charging
 // is gated by PAYMENTS_ENABLED). pro_profiles.wallet_balance_minor mirrors the
 // running sum; both move in one transaction.
