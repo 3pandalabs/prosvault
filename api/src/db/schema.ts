@@ -53,6 +53,12 @@ export const users = pgTable(
     // IANA zone override; null -> RegionConfig.defaultTimezone for the country.
     timezone: text("timezone"),
     isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
+    // Referral / invite program (E3). referralCode is this user's own stable invite
+    // code (shared via ?ref=CODE); null for legacy rows until first viewed, then
+    // lazily minted. referredBy points at the user whose code brought them in (set
+    // once at signup). The `referrals` table is the event/reward ledger.
+    referralCode: text("referral_code").unique(),
+    referredBy: uuid("referred_by"),
     // Anonymised tombstone on delete; email becomes unique so the real address
     // can sign up again.
     deletedAt: ts("deleted_at"),
@@ -237,6 +243,57 @@ export const savedPros = pgTable(
   (t) => [
     uniqueIndex("saved_pros_pk").on(t.userId, t.proId),
     index("saved_pros_user").on(t.userId, t.createdAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Referrals (E3): invite-a-pro / invite-a-customer with lead-credit incentives.
+// One row per referred user (unique). A referral "qualifies" when the referred
+// user creates a pro profile — the moment it brings real supply. Rewards are
+// bonus lead-credits paid into a PRO wallet (the only stored value ProsVault
+// holds), so each side only collects once it has a pro profile:
+//   - referred side: a welcome bonus, credited when they create their pro profile
+//     (i.e. at qualification).
+//   - referrer side: an invite bonus, credited to their pro wallet — immediately
+//     at qualification if they already have one, else deferred until they create
+//     a pro profile (settleReferralsForNewPro handles both orderings).
+// Amounts are snapshotted in minor units in the paying side's own currency. While
+// PAYMENTS_ENABLED is off the credit simply sits in the wallet (free leads once
+// payments flip on); the ledger entries are real either way (lib/referral.ts).
+// ---------------------------------------------------------------------------
+
+export const REFERRAL_STATUSES = ["pending", "qualified"] as const;
+
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    referrerId: uuid("referrer_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The invited user. One referral per referred user (a signup is referred once).
+    referredId: uuid("referred_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // The code used at signup (snapshot; the referrer's code may be re-minted later).
+    code: text("code").notNull(),
+    status: text("status", { enum: REFERRAL_STATUSES }).notNull().default("pending"),
+    // Reward amounts, minor units, each in the PAYING side's currency. Snapshotted
+    // at qualification so later region/price changes don't move an owed reward.
+    referrerRewardMinor: minor("referrer_reward_minor").notNull().default(0),
+    referredRewardMinor: minor("referred_reward_minor").notNull().default(0),
+    // Settlement stamps (idempotency keys): set once the matching bonus is credited.
+    referrerPaidAt: ts("referrer_paid_at"),
+    referredPaidAt: ts("referred_paid_at"),
+    qualifiedAt: ts("qualified_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("referrals_referrer").on(t.referrerId, t.createdAt),
+    check("referrals_status", sql`${t.status} in ('pending','qualified')`),
+    check("referrals_not_self", sql`${t.referrerId} <> ${t.referredId}`),
+    check("referrals_reward_nonneg", sql`${t.referrerRewardMinor} >= 0 and ${t.referredRewardMinor} >= 0`),
   ],
 );
 
