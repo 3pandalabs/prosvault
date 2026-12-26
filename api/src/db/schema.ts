@@ -346,6 +346,9 @@ export const quotes = pgTable(
     // Quoted price band, minor units, in the request's currency.
     priceMinMinor: minor("price_min_minor").notNull(),
     priceMaxMinor: minor("price_max_minor"),
+    // Optional itemized breakdown (A4). When set, priceMin == priceMax == sum of the
+    // items, so price_min/max stay the canonical compare-key for every reader.
+    lineItems: jsonb("line_items").$type<{ label: string; amountMinor: number }[]>(),
     message: text("message").notNull().default(""),
     status: text("status", { enum: QUOTE_STATUSES }).notNull().default("sent"),
     respondedAt: ts("responded_at"),
@@ -363,6 +366,7 @@ export const quotes = pgTable(
       "quotes_price_order",
       sql`${t.priceMaxMinor} is null or ${t.priceMaxMinor} >= ${t.priceMinMinor}`,
     ),
+    check("quotes_line_items_shape", sql`${t.lineItems} is null or jsonb_typeof(${t.lineItems}) = 'array'`),
   ],
 );
 

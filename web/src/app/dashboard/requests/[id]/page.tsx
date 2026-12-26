@@ -86,7 +86,12 @@ export default function RequestDetailPage() {
 
       {err && <div className="mt-4"><Alert>{err}</Alert></div>}
 
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Quotes ({quotes.length})</h2>
+      <h2 className="mb-1 mt-8 text-lg font-semibold">Quotes ({quotes.length})</h2>
+      {r.leadCount != null && (
+        <p className="mb-3 text-sm text-fg-muted">
+          {r.leadCount} {r.leadCount === 1 ? "pro" : "pros"} got this job · {quotes.length} quoted
+        </p>
+      )}
       {quotes.length === 0 ? (
         <Card className="text-center text-fg-muted">No quotes yet. Pros are being notified — check back soon.</Card>
       ) : (
@@ -110,6 +115,16 @@ export default function RequestDetailPage() {
                   </div>
                 </div>
               </div>
+              {q.lineItems && q.lineItems.length > 0 && (
+                <ul className="mt-2 space-y-0.5 border-t border-line pt-2 text-sm text-fg-muted">
+                  {q.lineItems.map((li, i) => (
+                    <li key={i} className="flex justify-between gap-4">
+                      <span>{li.label}</span>
+                      <span className="tabular-nums">{formatMinor(li.amountMinor, country)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {q.message && <p className="mt-2 text-sm">{q.message}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {q.status === "sent" && r.status !== "closed" && (
@@ -135,11 +150,11 @@ export default function RequestDetailPage() {
       {hired && (
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-semibold">Hired {hired.businessName}</h2>
-          {reviewed ? (
+          {reviewed || r.hasReview ? (
             <Alert tone="success">Thanks for your review!</Alert>
           ) : (
             <Card>
-              <p className="mb-3 text-sm text-fg-muted">Job done? Leave a review to help other customers.</p>
+              <p className="mb-3 text-sm text-fg-muted">Job done? Leave a review — it only takes a moment and helps other customers hire with confidence.</p>
               <Field label="Rating" htmlFor="stars">
                 <Select id="stars" value={String(stars)} onChange={(e) => setStars(Number(e.target.value))}>
                   {[5, 4, 3, 2, 1].map((n) => (

@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { categories, leads, proCategories, proProfiles, quotes, serviceRequests, users } from "../db/schema.js";
+import { categories, leads, proCategories, proProfiles, quotes, reviews, serviceRequests, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { matchProsForRequest } from "../lib/matching.js";
@@ -143,13 +143,14 @@ export async function requestRoutes(fastify: FastifyInstance) {
 
   // The customer's own requests (list), each with a quote count.
   app.get("/requests/mine", { preHandler: requireAuth }, async (req) => {
+    // Count live quotes per request via a LEFT JOIN + GROUP BY (a correlated
+    // scalar subquery mis-binds `service_requests.id` in this setup and returns 0).
     const rows = await db
-      .select({
-        r: serviceRequests,
-        quoteCount: sql<number>`(select count(*) from ${quotes} q where q.request_id = ${serviceRequests.id} and q.status in ('sent','accepted'))`,
-      })
+      .select({ r: serviceRequests, quoteCount: sql<number>`count(${quotes.id})` })
       .from(serviceRequests)
+      .leftJoin(quotes, and(eq(quotes.requestId, serviceRequests.id), sql`${quotes.status} in ('sent','accepted')`))
       .where(eq(serviceRequests.customerId, req.userId!))
+      .groupBy(serviceRequests.id)
       .orderBy(desc(serviceRequests.createdAt))
       .limit(100);
     return { requests: rows.map((x) => ({ ...requestView(x.r), quoteCount: Number(x.quoteCount) })) };
@@ -160,6 +161,11 @@ export async function requestRoutes(fastify: FastifyInstance) {
     const [r] = await db.select().from(serviceRequests).where(eq(serviceRequests.id, req.params.id)).limit(1);
     // 404 (not 403) for someone else's request: no existence oracle.
     if (!r || r.customerId !== req.userId) throw notFound("request");
+    // B5: how many pros got this job. C3: whether it's been reviewed (gates the nudge).
+    const [[{ leadCount }], [{ reviewCount }]] = await Promise.all([
+      db.select({ leadCount: sql<number>`count(*)` }).from(leads).where(eq(leads.requestId, r.id)),
+      db.select({ reviewCount: sql<number>`count(*)` }).from(reviews).where(eq(reviews.requestId, r.id)),
+    ]);
     const qs = await db
       .select({
         id: quotes.id,
@@ -170,6 +176,7 @@ export async function requestRoutes(fastify: FastifyInstance) {
         ratingCount: proProfiles.ratingCount,
         priceMinMinor: quotes.priceMinMinor,
         priceMaxMinor: quotes.priceMaxMinor,
+        lineItems: quotes.lineItems,
         message: quotes.message,
         status: quotes.status,
         createdAt: quotes.createdAt,
@@ -179,7 +186,7 @@ export async function requestRoutes(fastify: FastifyInstance) {
       .where(eq(quotes.requestId, r.id))
       .orderBy(desc(quotes.createdAt));
     return {
-      request: requestView(r),
+      request: { ...requestView(r), leadCount: Number(leadCount), hasReview: Number(reviewCount) > 0 },
       quotes: qs.map((q) => ({
         ...q,
         rating: { avg: Math.round(q.ratingAvg * 10) / 10, count: q.ratingCount },

@@ -73,7 +73,10 @@ export type ServiceRequest = {
   expiresAt: string;
   createdAt: string;
   quoteCount?: number;
+  leadCount?: number;
+  hasReview?: boolean;
 };
+export type LineItem = { label: string; amountMinor: number };
 export type QuoteOnRequest = {
   id: string;
   proId: string;
@@ -82,6 +85,7 @@ export type QuoteOnRequest = {
   rating: { avg: number; count: number };
   priceMinMinor: number;
   priceMaxMinor: number | null;
+  lineItems: LineItem[] | null;
   message: string;
   status: "sent" | "accepted" | "declined" | "withdrawn";
   createdAt: string;
@@ -94,6 +98,7 @@ export type Lead = {
   createdAt: string;
   chargeMinor: number;
   priceToUnlockMinor: number;
+  othersOnLead: number;
   request: {
     id: string;
     title: string;
@@ -118,6 +123,7 @@ export type Quote = {
   proId: string;
   priceMinMinor: number;
   priceMaxMinor: number | null;
+  lineItems: LineItem[] | null;
   message: string;
   status: "sent" | "accepted" | "declined" | "withdrawn";
   createdAt: string;
@@ -303,7 +309,7 @@ export const api = {
   passLead: (id: string) => request<{ lead: { id: string; status: string } }>(`/leads/${id}/pass`, { method: "POST" }),
 
   // quotes
-  sendQuote: (requestId: string, b: { priceMinMinor: number; priceMaxMinor?: number; message?: string }) =>
+  sendQuote: (requestId: string, b: { priceMinMinor?: number; priceMaxMinor?: number; message?: string; lineItems?: LineItem[] }) =>
     request<{ quote: Quote }>(`/requests/${requestId}/quote`, { body: b }),
   myQuotes: () => request<{ quotes: Quote[] }>("/quotes/mine"),
   withdrawQuote: (id: string) => request<{ quote: Quote }>(`/quotes/${id}/withdraw`, { method: "POST" }),

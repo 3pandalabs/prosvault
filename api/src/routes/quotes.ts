@@ -21,16 +21,37 @@ export async function quoteRoutes(fastify: FastifyInstance) {
       preHandler: requireAuth,
       schema: {
         params: z.object({ id: UUID }),
-        body: z.object({
-          priceMinMinor: z.number().int().min(0).max(1_000_000_000),
-          priceMaxMinor: z.number().int().min(0).max(1_000_000_000).optional(),
-          message: z.string().trim().max(2000).optional(),
-        }),
+        body: z
+          .object({
+            priceMinMinor: z.number().int().min(0).max(1_000_000_000).optional(),
+            priceMaxMinor: z.number().int().min(0).max(1_000_000_000).optional(),
+            // A4: optional itemized breakdown. When present, the price is the sum of
+            // the items and any priceMin/Max in the body is ignored.
+            lineItems: z
+              .array(z.object({ label: z.string().trim().min(1).max(120), amountMinor: z.number().int().min(0).max(1_000_000_000) }))
+              .min(1)
+              .max(20)
+              .optional(),
+            message: z.string().trim().max(2000).optional(),
+          })
+          .refine((b) => b.lineItems != null || b.priceMinMinor != null, { message: "price_or_line_items_required" }),
       },
     },
     async (req, reply) => {
       const b = req.body;
-      if (b.priceMaxMinor !== undefined && b.priceMaxMinor < b.priceMinMinor) throw invalid("price_max_below_min");
+      // Resolve the canonical price: itemized → sum (min==max); else the band.
+      let priceMinMinor: number;
+      let priceMaxMinor: number | null;
+      const lineItems = b.lineItems ?? null;
+      if (lineItems) {
+        const sum = lineItems.reduce((s, it) => s + it.amountMinor, 0);
+        priceMinMinor = sum;
+        priceMaxMinor = sum;
+      } else {
+        priceMinMinor = b.priceMinMinor!; // guaranteed by the refine above
+        priceMaxMinor = b.priceMaxMinor ?? null;
+        if (priceMaxMinor !== null && priceMaxMinor < priceMinMinor) throw invalid("price_max_below_min");
+      }
       const pro = await proByUser(req.userId!);
       if (!pro) throw notFound("pro_profile");
 
@@ -56,8 +77,9 @@ export async function quoteRoutes(fastify: FastifyInstance) {
             requestId: r.id,
             proId: pro.id,
             leadId: lead.id,
-            priceMinMinor: b.priceMinMinor,
-            priceMaxMinor: b.priceMaxMinor ?? null,
+            priceMinMinor,
+            priceMaxMinor,
+            lineItems,
             message: b.message ?? "",
           })
           .onConflictDoNothing()
@@ -183,6 +205,7 @@ export function quoteView(q: QuoteRow) {
     proId: q.proId,
     priceMinMinor: q.priceMinMinor,
     priceMaxMinor: q.priceMaxMinor,
+    lineItems: q.lineItems,
     message: q.message,
     status: q.status,
     createdAt: q.createdAt.toISOString(),

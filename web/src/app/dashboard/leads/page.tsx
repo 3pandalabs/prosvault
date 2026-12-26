@@ -79,6 +79,9 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
   const [priceMax, setPriceMax] = useState("");
   const [message, setMessage] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
+  // A4: optional itemized pricing
+  const [itemize, setItemize] = useState(false);
+  const [items, setItems] = useState<{ label: string; amount: string }[]>([{ label: "", amount: "" }]);
 
   const unlocked = lead.status === "unlocked" || !!contact;
 
@@ -109,12 +112,24 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
   async function sendQuote(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    const min = Math.round(Number(priceMin) * 100);
-    if (!priceMin || Number.isNaN(min)) return setErr("Enter a price.");
-    const max = priceMax ? Math.round(Number(priceMax) * 100) : undefined;
+    let body: { priceMinMinor?: number; priceMaxMinor?: number; message?: string; lineItems?: { label: string; amountMinor: number }[] };
+    if (itemize) {
+      const lineItems = items
+        .filter((it) => it.label.trim() && it.amount)
+        .map((it) => ({ label: it.label.trim(), amountMinor: Math.round(Number(it.amount) * 100) }));
+      if (lineItems.length === 0 || lineItems.some((li) => Number.isNaN(li.amountMinor))) {
+        return setErr("Add at least one line item with a label and amount.");
+      }
+      body = { lineItems, message: message || undefined };
+    } else {
+      const min = Math.round(Number(priceMin) * 100);
+      if (!priceMin || Number.isNaN(min)) return setErr("Enter a price.");
+      const max = priceMax ? Math.round(Number(priceMax) * 100) : undefined;
+      body = { priceMinMinor: min, priceMaxMinor: max, message: message || undefined };
+    }
     setBusy(true);
     try {
-      await api.sendQuote(r.id, { priceMinMinor: min, priceMaxMinor: max, message: message || undefined });
+      await api.sendQuote(r.id, body);
       setQuoted(true);
     } catch (e) {
       setErr(errorMessage(e));
@@ -130,6 +145,7 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
           <div className="flex items-center gap-2">
             <span className="font-medium">{r.title}</span>
             <Badge tone="accent">{r.category.name}</Badge>
+            {lead.othersOnLead > 0 && <Badge>you + {lead.othersOnLead} other{lead.othersOnLead === 1 ? "" : "s"}</Badge>}
             {lead.status === "passed" && <Badge>passed</Badge>}
           </div>
           <p className="mt-1 text-sm text-fg-muted">
@@ -179,14 +195,49 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
             <p className="text-sm text-fg-muted">This job is no longer taking quotes.</p>
           ) : (
             <form onSubmit={sendQuote} className="mt-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={`Price (${r.country === "US" ? "$" : "₹"})`} htmlFor={`pmin-${lead.id}`}>
-                  <Input id={`pmin-${lead.id}`} inputMode="decimal" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} required />
-                </Field>
-                <Field label="Max (optional)" htmlFor={`pmax-${lead.id}`}>
-                  <Input id={`pmax-${lead.id}`} inputMode="decimal" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} />
-                </Field>
-              </div>
+              <label className="mb-2 flex items-center gap-2 text-sm text-fg-muted">
+                <input type="checkbox" checked={itemize} onChange={(e) => setItemize(e.target.checked)} /> Itemize the price
+              </label>
+              {itemize ? (
+                <div className="space-y-2">
+                  {items.map((it, i) => (
+                    <div key={i} className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <Field label={i === 0 ? "Item" : ""} htmlFor={`li-l-${lead.id}-${i}`}>
+                          <Input id={`li-l-${lead.id}-${i}`} value={it.label} placeholder="e.g. Labour" onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                        </Field>
+                      </div>
+                      <div className="w-28">
+                        <Field label={i === 0 ? `Amount (${r.country === "US" ? "$" : "₹"})` : ""} htmlFor={`li-a-${lead.id}-${i}`}>
+                          <Input id={`li-a-${lead.id}-${i}`} inputMode="decimal" value={it.amount} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
+                        </Field>
+                      </div>
+                      {items.length > 1 && (
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setItems(items.filter((_, j) => j !== i))}>
+                          ×
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setItems([...items, { label: "", amount: "" }])}>
+                      + Add item
+                    </Button>
+                    <span className="text-sm font-medium">
+                      Total: {formatMinor(items.reduce((s, it) => s + (Math.round(Number(it.amount) * 100) || 0), 0), r.country)}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={`Price (${r.country === "US" ? "$" : "₹"})`} htmlFor={`pmin-${lead.id}`}>
+                    <Input id={`pmin-${lead.id}`} inputMode="decimal" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} />
+                  </Field>
+                  <Field label="Max (optional)" htmlFor={`pmax-${lead.id}`}>
+                    <Input id={`pmax-${lead.id}`} inputMode="decimal" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} />
+                  </Field>
+                </div>
+              )}
               <Field label="Message" htmlFor={`msg-${lead.id}`}>
                 <Textarea id={`msg-${lead.id}`} rows={2} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="Introduce yourself and what's included." />
               </Field>
