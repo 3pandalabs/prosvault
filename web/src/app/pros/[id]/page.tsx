@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { Badge, Button, Card, Stars } from "@/components/ui";
 import { ProPhoto } from "@/components/ProPhoto";
+import { SaveProButton } from "@/components/SaveProButton";
 import { getProServer } from "@/lib/apiServer";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -62,9 +63,12 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
               <MapPin className="h-3.5 w-3.5" /> {pro.city}
             </p>
           </div>
-          <Link href={`/post?pro=${pro.id}${firstCat ? `&category=${firstCat}` : ""}`}>
-            <Button>Contact this pro</Button>
-          </Link>
+          <div className="flex flex-col items-end gap-2">
+            <Link href={`/post?pro=${pro.id}${firstCat ? `&category=${firstCat}` : ""}`}>
+              <Button>Contact this pro</Button>
+            </Link>
+            <SaveProButton proId={pro.id} />
+          </div>
         </div>
 
         <div className="mt-3 flex flex-wrap gap-1">

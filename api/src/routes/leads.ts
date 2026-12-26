@@ -9,7 +9,6 @@ import { env } from "../env.js";
 import { conflict, notFound } from "../lib/errors.js";
 import { leadPriceMinor } from "../lib/leadPricing.js";
 import { proByUser } from "../lib/pros.js";
-import { applyWalletDelta } from "../lib/wallet.js";
 
 const UUID = z.string().uuid();
 
@@ -75,21 +74,19 @@ export async function leadRoutes(fastify: FastifyInstance) {
       if (row.lead.status !== "available") throw conflict("lead_not_available");
       if (row.r.status !== "open") throw conflict("request_not_open");
 
-      let chargeMinor = 0;
-      if (env.PAYMENTS_ENABLED) {
-        chargeMinor = leadPriceMinor(row.r.country, row.leadPriceOverride);
-        await applyWalletDelta(tx, pro.id, -chargeMinor, "lead_charge", { refType: "lead", refId: row.lead.id, note: `Lead: ${row.r.title}` });
-      }
+      // A2 charge-on-response: unlocking is FREE. Freeze the would-be price; the
+      // charge only fires when the customer first responds (see lib/leadCharge).
+      const priceMinor = env.PAYMENTS_ENABLED ? leadPriceMinor(row.r.country, row.leadPriceOverride) : 0;
       const [updated] = await tx
         .update(leads)
-        .set({ status: "unlocked", unlockedAt: sql`now()`, chargeMinor })
+        .set({ status: "unlocked", unlockedAt: sql`now()`, priceMinor })
         .where(eq(leads.id, row.lead.id))
         .returning();
       return { ...row, lead: updated };
     });
 
     return {
-      lead: { id: result.lead.id, status: result.lead.status, chargeMinor: result.lead.chargeMinor },
+      lead: { id: result.lead.id, status: result.lead.status, chargeMinor: result.lead.chargeMinor, priceMinor: result.lead.priceMinor },
       contact: { name: result.r.contactName, phone: result.r.contactPhone },
       request: { id: result.r.id, title: result.r.title },
     };
@@ -118,6 +115,9 @@ function leadView(lead: LeadRow, r: RequestRow, cat: { slug: string; name: strin
     status: lead.status,
     createdAt: lead.createdAt.toISOString(),
     chargeMinor: lead.chargeMinor,
+    // Charge-on-response (A2): the frozen would-be charge + when it actually fired.
+    priceMinor: lead.priceMinor,
+    chargedAt: lead.chargedAt?.toISOString() ?? null,
     // Lead refund (A1): non-null once the unlock charge was credited back.
     refundedAt: lead.refundedAt?.toISOString() ?? null,
     refundReason: lead.refundReason,

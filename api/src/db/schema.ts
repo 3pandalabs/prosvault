@@ -222,6 +222,24 @@ export const proCategories = pgTable(
   ],
 );
 
+// Saved / shortlisted pros (A3): a customer favourites a pro to re-contact later.
+export const savedPros = pgTable(
+  "saved_pros",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("saved_pros_pk").on(t.userId, t.proId),
+    index("saved_pros_user").on(t.userId, t.createdAt),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Service requests (jobs a customer posts) + leads fanned out to matching pros
 // ---------------------------------------------------------------------------
@@ -298,7 +316,14 @@ export const leads = pgTable(
       .references(() => proProfiles.id),
     status: text("status", { enum: LEAD_STATUSES }).notNull().default("available"),
     unlockedAt: ts("unlocked_at"),
-    // What unlocking cost, minor units (0 when free / payments off). Immutable once set.
+    // Charge-on-response (A2): unlocking is FREE; the lead price is frozen here at
+    // unlock and only debited when the customer first responds (accept/decline/
+    // message). priceMinor = the would-be charge (0 while payments off); chargedAt
+    // = when the deferred charge actually fired (null = not yet; idempotency key).
+    priceMinor: minor("price_minor").notNull().default(0),
+    chargedAt: ts("charged_at"),
+    // What unlocking cost, minor units. With A2 this is written once at charge time
+    // (= priceMinor); 0 until then. A1 refunds credit this amount back.
     chargeMinor: minor("charge_minor").notNull().default(0),
     // Lead refund (A1): when the unlock charge was credited back, and why. Null =
     // not refunded. Set once; a refund re-credits chargeMinor via a "refund" ledger

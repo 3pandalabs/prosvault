@@ -7,6 +7,7 @@ import { db } from "../db/index.js";
 import { leads, proProfiles, quotes, serviceRequests } from "../db/schema.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { notifyNewQuote, notifyQuoteAccepted } from "../lib/notify.js";
+import { chargeLeadOnResponse } from "../lib/leadCharge.js";
 import { proByUser, RESPONSE_SLA_HOURS } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
@@ -173,6 +174,8 @@ export async function quoteRoutes(fastify: FastifyInstance) {
       req.userId!,
       (m) => req.log.info({ requestId: result.requestId, quoteId: result.quote.id }, m),
     );
+    // A2: the customer responded → charge the pro's lead (deferred, non-blocking).
+    chargeLeadOnResponse(result.quote.leadId, (m) => req.log.info({ leadId: result.quote.leadId }, m));
 
     return { quote: quoteView(result.quote) };
   });
@@ -193,6 +196,8 @@ export async function quoteRoutes(fastify: FastifyInstance) {
       .where(and(eq(quotes.id, row.q.id), eq(quotes.status, "sent")))
       .returning();
     if (!q) throw conflict("quote_not_declinable");
+    // A2: the customer responded (declined) → charge the pro's lead (deferred).
+    chargeLeadOnResponse(q.leadId, (m) => req.log.info({ leadId: q.leadId }, m));
     return { quote: quoteView(q) };
   });
 }

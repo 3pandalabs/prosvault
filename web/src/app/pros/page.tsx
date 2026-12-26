@@ -5,8 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { api, type Category, type Country, type Pro } from "@/lib/api";
+import { useAuth } from "@/lib/session";
 import { Badge, Button, Card, Input, Select, Spinner, Stars } from "@/components/ui";
 import { ProPhoto } from "@/components/ProPhoto";
+import { SaveProButton } from "@/components/SaveProButton";
 
 function CardThumb({ pro }: { pro: Pro }) {
   const key = pro.photoKeys[0];
@@ -29,8 +31,15 @@ function CardThumb({ pro }: { pro: Pro }) {
 function Browse() {
   const router = useRouter();
   const params = useSearchParams();
+  const { me } = useAuth();
   const [cats, setCats] = useState<Category[]>([]);
   const [pros, setPros] = useState<Pro[] | null>(null);
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!me) return setSavedIds(new Set());
+    api.savedPros().then((r) => setSavedIds(new Set(r.pros.map((p) => p.id)))).catch(() => {});
+  }, [me]);
 
   const country = (params.get("country") as Country) || "IN";
   const category = params.get("category") || "";
@@ -122,6 +131,7 @@ function Browse() {
                         <BadgeCheck className="h-3.5 w-3.5" /> Verified
                       </Badge>
                     )}
+                    <SaveProButton proId={p.id} saved={savedIds.has(p.id)} compact />
                   </div>
                 </div>
                 <div className="mt-1 flex items-center gap-3 text-sm text-fg-muted">

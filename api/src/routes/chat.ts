@@ -8,6 +8,7 @@ import type { Tx } from "../db/index.js";
 import { conversations, leads, messages, proProfiles, serviceRequests, users } from "../db/schema.js";
 import { conflict, notFound } from "../lib/errors.js";
 import { messageSnippet, notifyNewMessage } from "../lib/notify.js";
+import { chargeLeadOnResponse } from "../lib/leadCharge.js";
 import { proByUser } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
@@ -202,6 +203,20 @@ export async function chatRoutes(fastify: FastifyInstance) {
         },
         (m) => req.log.info({ conversationId: result.conversation.id }, m),
       );
+
+      // A2: a CUSTOMER message is a customer response → charge the pro's lead on
+      // this (request, pro), deferred + non-blocking. Pro messages never charge.
+      if (result.role === "customer") {
+        void db
+          .select({ id: leads.id })
+          .from(leads)
+          .where(and(eq(leads.requestId, result.conversation.requestId), eq(leads.proId, result.conversation.proId)))
+          .limit(1)
+          .then(([lead]) => {
+            if (lead) chargeLeadOnResponse(lead.id, (m) => req.log.info({ leadId: lead.id }, m));
+          })
+          .catch((err) => req.log.info({ err: String(err) }, "lead charge lookup failed"));
+      }
 
       const msg = result.message;
       return reply.code(201).send({
