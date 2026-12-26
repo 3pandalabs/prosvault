@@ -1,11 +1,14 @@
 // Server-side API reads for public, crawlable pages (pro profiles, sitemap).
 // The rest of the app talks to the API from the browser (see lib/api.ts); these
-// run in the Worker during SSR so crawlers get real HTML + metadata. Prefer the
-// internal Worker->API host, falling back to the public one, then local dev.
+// run in the Worker during SSR so crawlers get real HTML + metadata.
+//
+// Use the PUBLIC (proxied) API host. The DNS-only INTERNAL_API_URL (api-internal)
+// has no TLS cert on the origin, so a Worker fetch to it fails and every profile
+// 404s — use it only if a cert is ever provisioned there.
 import type { Pro, Review } from "@/lib/api";
 
 const SERVER_API =
-  process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  process.env.NEXT_PUBLIC_API_URL || process.env.INTERNAL_API_URL || "http://localhost:8080";
 
 export async function getProServer(id: string): Promise<{ pro: Pro; reviews: Review[] }> {
   const res = await fetch(`${SERVER_API}/pros/${encodeURIComponent(id)}`, { cache: "no-store" });
