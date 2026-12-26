@@ -99,6 +99,16 @@ const schema = z.object({
   // push fails soft; email still delivers and no user action fails.
   EXPO_ACCESS_TOKEN: optional,
 
+  // Twilio (optional) for WhatsApp (IN) / SMS (US) lead & quote alerts (lib/sms.ts).
+  // Blank -> SMS/WhatsApp disabled, fail-soft like the mailer. One Twilio account
+  // drives both channels; set the From for each region you want to enable. Real
+  // sends can't be exercised without live creds (IN WhatsApp also needs an approved
+  // sender + template). TWILIO_WHATSAPP_FROM example: whatsapp:+14155238886.
+  TWILIO_ACCOUNT_SID: optional,
+  TWILIO_AUTH_TOKEN: optional,
+  TWILIO_SMS_FROM: optional,
+  TWILIO_WHATSAPP_FROM: optional,
+
   GIT_COMMIT: optional,
   SOURCE_COMMIT: optional,
 });

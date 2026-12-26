@@ -62,7 +62,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
   - `recent`: `{ signups:[{displayName,country,createdAt}], requests:[{title,city,status,createdAt}] }` (last 5 each; no PII beyond display name)
 
 ## Requests / jobs (`routes/requests.ts`)
-- `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken?, targetProId? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget.
+- `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken?, targetProId? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push + WhatsApp/SMS, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget. (A5: WhatsApp for IN / SMS for US via Twilio, fail-soft — off unless `TWILIO_*` set.)
   - **B1 direct contact**: when `targetProId` is set, the request is sent to that ONE pro (a single targeted lead, `matchedPros: 1`) instead of fanning out. The pro is validated like the matcher would (active, same country, offers the `categoryId`, not the caller): `404 pro` if no such pro; `400 cannot_contact_self|pro_unavailable|pro_other_country|pro_category_mismatch`. Contact is still revealed only on unlock (never auto-revealed); exempt from `MAX_LEADS_PER_REQUEST` since it's one lead on its own new request.
 - `GET /requests/mine` (auth) → `{ requests: [...+quoteCount] }`.
 - `GET /requests/:id` (auth, owner) → `{ request, quotes: [...with pro summary] }`.
@@ -74,7 +74,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /leads/:id/pass` (auth=pro) → `{ lead }`.
 
 ## Quotes (`routes/quotes.ts`)
-- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor, priceMaxMinor?, message? }` → `201 { quote }`. `409 unlock_lead_first|already_quoted|request_not_open`. **Notifies** the request's customer (email + push): pro business name + price, link to the request detail. Fire-and-forget.
+- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor, priceMaxMinor?, message? }` → `201 { quote }`. `409 unlock_lead_first|already_quoted|request_not_open`. **Notifies** the request's customer (email + push + WhatsApp/SMS): pro business name + price, link to the request detail. Fire-and-forget.
 - `GET /quotes/mine` (auth=pro) → `{ quotes: [...+requestTitle,requestStatus] }`.
 - `POST /quotes/:id/withdraw` (auth=pro) → `{ quote }`.
 - `POST /quotes/:id/accept` (auth=customer, owns request) → `{ quote }`; request → `matched`, hires the pro. **Notifies** the quoting pro's user (email + push): "you've been hired" + job title + customer-will-contact note, link to their quotes. Fire-and-forget.
