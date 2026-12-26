@@ -105,7 +105,10 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
         <div className="space-y-3">
           {reviews.map((r) => (
             <Card key={r.id}>
-              <Stars value={r.stars} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Stars value={r.stars} />
+                <Badge tone="green"><BadgeCheck className="h-3 w-3" /> Verified hire</Badge>
+              </div>
               {r.comment && <p className="mt-2 text-sm">{r.comment}</p>}
               {r.proReply && (
                 <div className="mt-3 rounded-lg bg-bg-subtle p-3 text-sm">

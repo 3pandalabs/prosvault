@@ -65,16 +65,16 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /requests` (auth, email-verified) `{ categoryId, title, description?, city, area?, lat?, lng?, budgetMinMinor?, budgetMaxMinor?, timing(urgent|within_week|flexible), photoKeys[], contactName, contactPhone, turnstileToken?, targetProId? }` → `201 { request, matchedPros }`. **Notifies** every matched pro's user (email + push + WhatsApp/SMS, `lib/notify.ts`): category + city + timing + budget teaser, **no customer contact** (that's gated behind unlock), link to the leads inbox. Fire-and-forget. (A5: WhatsApp for IN / SMS for US via Twilio, fail-soft — off unless `TWILIO_*` set.)
   - **B1 direct contact**: when `targetProId` is set, the request is sent to that ONE pro (a single targeted lead, `matchedPros: 1`) instead of fanning out. The pro is validated like the matcher would (active, same country, offers the `categoryId`, not the caller): `404 pro` if no such pro; `400 cannot_contact_self|pro_unavailable|pro_other_country|pro_category_mismatch`. Contact is still revealed only on unlock (never auto-revealed); exempt from `MAX_LEADS_PER_REQUEST` since it's one lead on its own new request.
 - `GET /requests/mine` (auth) → `{ requests: [...+quoteCount] }`.
-- `GET /requests/:id` (auth, owner) → `{ request, quotes: [...with pro summary] }`.
+- `GET /requests/:id` (auth, owner) → `{ request, quotes: [...with pro summary] }`. `request` carries `leadCount` (how many pros got the job — B5) and `hasReview` (bool — gates the review nudge, C3); each quote carries `lineItems` (`[{label,amountMinor}]|null` — A4).
 - `POST /requests/:id/close` (auth, owner) → `{ request }`.
 
 ## Leads (pro side) (`routes/leads.ts`)
-- `GET /leads/mine?status=` (auth=pro) → `{ leads[], paymentsEnabled, walletBalanceMinor }`. Contact null until unlocked. Each lead carries `refundedAt`/`refundReason` (non-null once its unlock charge was credited back — see admin lead refund).
+- `GET /leads/mine?status=` (auth=pro) → `{ leads[], paymentsEnabled, walletBalanceMinor }`. Contact null until unlocked. Each lead carries `refundedAt`/`refundReason` (non-null once its unlock charge was credited back — see admin lead refund) and `othersOnLead` (how many other pros also got this lead — B5).
 - `POST /leads/:id/unlock` (auth=pro) → `{ lead, contact, request }`. Charges wallet only if `PAYMENTS_ENABLED` (else free). Idempotent. `402 insufficient_credits` / `409 lead_not_available|request_not_open`.
 - `POST /leads/:id/pass` (auth=pro) → `{ lead }`.
 
 ## Quotes (`routes/quotes.ts`)
-- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor, priceMaxMinor?, message? }` → `201 { quote }`. `409 unlock_lead_first|already_quoted|request_not_open`. **Notifies** the request's customer (email + push + WhatsApp/SMS): pro business name + price, link to the request detail. Fire-and-forget.
+- `POST /requests/:id/quote` (auth=pro, lead unlocked) `{ priceMinMinor?, priceMaxMinor?, message?, lineItems? }` → `201 { quote }`. **A4:** `lineItems` = `[{label, amountMinor}]` (1-20); when present the price is the sum (`priceMin==priceMax==sum`) and any `priceMin/Max` in the body is ignored. Without `lineItems`, `priceMinMinor` is required (`400 price_or_line_items_required`), `priceMaxMinor` optional (band). `400 price_max_below_min`. `409 unlock_lead_first|already_quoted|request_not_open`. **Notifies** the request's customer (email + push + WhatsApp/SMS): pro business name + price, link to the request detail. Fire-and-forget.
 - `GET /quotes/mine` (auth=pro) → `{ quotes: [...+requestTitle,requestStatus] }`.
 - `POST /quotes/:id/withdraw` (auth=pro) → `{ quote }`.
 - `POST /quotes/:id/accept` (auth=customer, owns request) → `{ quote }`; request → `matched`, hires the pro. **Notifies** the quoting pro's user (email + push): "you've been hired" + job title + customer-will-contact note, link to their quotes. Fire-and-forget.
