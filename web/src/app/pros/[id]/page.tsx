@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, MapPin } from "lucide-react";
+import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { Badge, Button, Card, Stars } from "@/components/ui";
 import { ProPhoto } from "@/components/ProPhoto";
 import { getProServer } from "@/lib/apiServer";
@@ -43,6 +43,11 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold">{pro.businessName}</h1>
+              {pro.tier === "top" && (
+                <Badge tone="amber">
+                  <Award className="h-3.5 w-3.5" /> Top Pro
+                </Badge>
+              )}
               {pro.verified && (
                 <Badge tone="green">
                   <BadgeCheck className="h-3.5 w-3.5" /> Verified

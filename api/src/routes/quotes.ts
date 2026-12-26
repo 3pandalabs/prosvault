@@ -4,10 +4,10 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { leads, quotes, serviceRequests } from "../db/schema.js";
+import { leads, proProfiles, quotes, serviceRequests } from "../db/schema.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { notifyNewQuote, notifyQuoteAccepted } from "../lib/notify.js";
-import { proByUser } from "../lib/pros.js";
+import { proByUser, RESPONSE_SLA_HOURS } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
 
@@ -38,24 +38,39 @@ export async function quoteRoutes(fastify: FastifyInstance) {
       if (!r) throw notFound("request");
       if (r.status !== "open") throw conflict("request_not_open");
       const [lead] = await db
-        .select({ id: leads.id, status: leads.status })
+        .select({ id: leads.id, status: leads.status, unlockedAt: leads.unlockedAt })
         .from(leads)
         .where(and(eq(leads.requestId, r.id), eq(leads.proId, pro.id)))
         .limit(1);
       if (!lead || lead.status !== "unlocked") throw conflict("unlock_lead_first");
 
-      const [q] = await db
-        .insert(quotes)
-        .values({
-          requestId: r.id,
-          proId: pro.id,
-          leadId: lead.id,
-          priceMinMinor: b.priceMinMinor,
-          priceMaxMinor: b.priceMaxMinor ?? null,
-          message: b.message ?? "",
-        })
-        .onConflictDoNothing()
-        .returning();
+      // C1 response-time: a quote on this lead counts toward the pro's response
+      // record; "fast" if sent within the SLA window after unlock. (A withdraw +
+      // re-quote can double-count — harmless: it only lowers the fast ratio.)
+      const fast = lead.unlockedAt ? Date.now() - lead.unlockedAt.getTime() <= RESPONSE_SLA_HOURS * 3_600_000 : false;
+
+      const q = await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(quotes)
+          .values({
+            requestId: r.id,
+            proId: pro.id,
+            leadId: lead.id,
+            priceMinMinor: b.priceMinMinor,
+            priceMaxMinor: b.priceMaxMinor ?? null,
+            message: b.message ?? "",
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!inserted) return null;
+        const set: Partial<typeof proProfiles.$inferInsert> = {
+          respondedLeadsCount: sql`${proProfiles.respondedLeadsCount} + 1` as unknown as number,
+          updatedAt: sql`now()` as unknown as Date,
+        };
+        if (fast) set.fastResponseCount = sql`${proProfiles.fastResponseCount} + 1` as unknown as number;
+        await tx.update(proProfiles).set(set).where(eq(proProfiles.id, pro.id));
+        return inserted;
+      });
       if (!q) throw conflict("already_quoted");
 
       // Fire-and-forget: email + push the request's customer about the new quote.
