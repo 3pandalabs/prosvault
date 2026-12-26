@@ -109,6 +109,14 @@ const schema = z.object({
   TWILIO_SMS_FROM: optional,
   TWILIO_WHATSAPP_FROM: optional,
 
+  // Referral / invite program (E3, lib/referral.ts). Rewards are bonus lead-credits
+  // paid into a PRO wallet, sized as "N free leads" × the region's default lead
+  // price (so the value is currency-correct for IN and US alike). 0 for either ->
+  // that side earns nothing. Defaults: inviter 5 leads, invitee 3. These are real
+  // wallet credits now and spendable once PAYMENTS_ENABLED flips on.
+  REFERRAL_REFERRER_BONUS_LEADS: z.coerce.number().int().min(0).max(1000).default(5),
+  REFERRAL_REFERRED_BONUS_LEADS: z.coerce.number().int().min(0).max(1000).default(3),
+
   GIT_COMMIT: optional,
   SOURCE_COMMIT: optional,
 });

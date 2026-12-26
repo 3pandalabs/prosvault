@@ -3,7 +3,7 @@
 Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <accessToken>` (15-min JWT). Errors: `{ "error": "<message>", "code": "<CODE>" }`. Money fields are integer minor units (paise/cents). Change this file first, then the code.
 
 ## Auth (`routes/auth.ts`)
-- `POST /auth/signup` `{ email, password(≥10), displayName, phone(+91/+1 E.164), country(IN|US), turnstileToken? }` → `201 { accessToken, refreshToken, user }`. Taken email → `409 registration_failed` (no enumeration).
+- `POST /auth/signup` `{ email, password(≥10), displayName, phone(+91/+1 E.164), country(IN|US), turnstileToken?, referralCode? }` → `201 { accessToken, refreshToken, user }`. Taken email → `409 registration_failed` (no enumeration). E3: mints the new user's own `referralCode` and, if `referralCode` is a valid other user's code, records a pending referral + `users.referred_by` (both best-effort; never fail signup).
 - `POST /auth/login` `{ email, password }` → `{ accessToken, refreshToken, user }`.
 - `POST /auth/refresh` `{ refreshToken }` → rotates, new pair.
 - `POST /auth/logout` (auth) `{ refreshToken }` → 204.
@@ -13,6 +13,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 ## Me (`routes/users.ts`)
 - `GET /me` (auth) → `{ user, pro: {id,status}|null }`.
 - `GET /me/saved-pros` (auth) → `{ pros: [public view] }`. A3: the caller's saved/shortlisted pros, newest-saved first (toggle via `POST /pros/:id/save`).
+- `GET /me/referral` (auth) → `{ code, link, rewardLeads:{referrer,referred}, stats:{invited,qualified,earnedMinor}, referrals:[{id,name,status,earnedMinor,qualifiedAt,createdAt}] }`. E3: the caller's invite code (minted lazily for legacy accounts), share link, reward sizing and the people they invited.
 - `PATCH /me` (auth) `{ displayName?, phone?, timezone? }` → `{ user }`.
 - `POST /me/delete` (auth) → `204`. Soft-deletes the caller: sets `deletedAt`, anonymises the email to a unique tombstone (`deleted+<id>@deleted.prosvault`, so the real address can re-register) and blanks `displayName`/`phone`, drops the user's sessions, and refuses the access token immediately.
 - `POST /me/push-tokens` (auth) `{ token, platform(ios|android) }` → `204`. Registers the caller's Expo push token (`lib/push.ts`); upserts on the token and **reassigns it to the caller** (a shared device follows the current user), refreshing `lastSeenAt`. `400 invalid_push_token` if `token` isn't an `ExponentPushToken[...]`/`ExpoPushToken[...]`.
@@ -22,7 +23,7 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /categories` (public) → `{ categories: [{ id, slug, name, groupKey, sortOrder }] }`.
 
 ## Pros (`routes/pros.ts`)
-- `POST /pros` (auth, email-verified) `{ businessName, bio?, city, serviceAreas[], categoryIds[], payUpiVpa?|payRail?+payHandle?, baseLat?, baseLng?, serviceRadiusKm? }` → `201 { pro }` (owner view). One per user (409 `pro_profile_exists`).
+- `POST /pros` (auth, email-verified) `{ businessName, bio?, city, serviceAreas[], categoryIds[], payUpiVpa?|payRail?+payHandle?, baseLat?, baseLng?, serviceRadiusKm? }` → `201 { pro }` (owner view). One per user (409 `pro_profile_exists`). E3: creating a pro is the referral-qualifying event — in the same tx it credits a referred-user welcome bonus + the referrer's invite bonus (and settles any referrer bonus that was deferred until the inviter had a wallet), as `bonus` wallet entries (`lib/referral.ts`).
 - `GET /pros/me` (auth) → `{ pro }` (owner view: + payout, wallet, verification).
 - `PATCH /pros/me` (auth) same fields optional (+ `status`) → `{ pro }`.
 - `POST /pros/me/kyc` (auth=pro) `{ idProofKey }` (an `/uploads/presign` purpose=kyc key the caller owns) → `{ pro }`; sets `verification='pending'`, stores the key. `400 invalid_id_proof_key`, `409 already_verified`.
@@ -30,6 +31,9 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /pros/sitemap` (public, no auth, no PII) → `{ pros: [{ id, updatedAt }] }`. Every `status='active'` pro (newest-updated first, capped 5000); consumed by the web `sitemap.ts` to list crawlable `/pros/<id>` profiles. Declared before `/pros/:id` so the static path matches.
 - `GET /pros/:id` (public) → `{ pro, reviews[] }`. (Returns a pro regardless of status; the web profile page is server-rendered + noindexes paused pros.)
 - `POST /pros/:id/save` (auth) → `{ saved: boolean }`. A3: toggles saving/shortlisting the pro for the caller; returns the new state. `404 pro` if no such pro.
+- `GET /pros/me/auto-quote` (auth=pro) → `{ rule: { enabled, priceMinMinor, priceMaxMinor, message, categoryIds, updatedAt } | null }`. B2: the caller-pro's Instant-Match rule.
+- `PUT /pros/me/auto-quote` (auth=pro) `{ enabled, priceMinMinor, priceMaxMinor?, message?, categoryIds? }` → `{ rule }`. B2: upsert (one per pro). `categoryIds` must be a subset of the pro's own categories (empty = all) else `400 category_not_offered`; `400 price_max_below_min`. When a matching lead is later created, ProsVault auto-unlocks it (free, A2) and sends this quote on the pro's behalf (`lib/autoQuote.ts`), counting as a fast response (C1).
+- `DELETE /pros/me/auto-quote` (auth=pro) → `204`. B2: removes the rule.
 - **Public pro view (C1 tiers)** — the pro object in `GET /pros`, `/pros/:id` (and the owner view) now includes a derived `tier` (`"top" | null`) + `responseTime: { fast, responded }`. **Top Pro** = `ratingAvg ≥ 4.8` AND `ratingCount ≥ 5` AND `respondedLeadsCount ≥ 5` AND `fastResponseCount/respondedLeadsCount ≥ 0.8`. The two counters (`pro_profiles.responded_leads_count`/`fast_response_count`) are bumped in the quote-create transaction: every quote bumps `responded`, and `fast` too if sent within `RESPONSE_SLA_HOURS` (24h) of the lead unlock. Tier is derived in `proPublicView`, not stored.
 
 ## Uploads (R2, no-custody) (`routes/uploads.ts`)

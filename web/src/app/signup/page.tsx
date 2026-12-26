@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Country, errorMessage, tokens } from "@/lib/api";
 import { dialCode } from "@/lib/format";
 import { useAuth } from "@/lib/session";
@@ -18,8 +18,15 @@ export default function SignupPage() {
   const [country, setCountry] = useState<Country>("IN");
   const [phone, setPhone] = useState("");
   const [token, setToken] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Prefill the invite code from ?ref=CODE (client-only; avoids a Suspense boundary).
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get("ref");
+    if (ref) setReferralCode(ref.trim().toUpperCase().slice(0, 32));
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,6 +44,7 @@ export default function SignupPage() {
         country,
         phone: `${dialCode(country)}${digits}`,
         turnstileToken: token || undefined,
+        referralCode: referralCode.trim() || undefined,
       });
       tokens.set(r.accessToken, r.refreshToken);
       await refresh();
@@ -78,6 +86,9 @@ export default function SignupPage() {
               <span className="rounded-lg border border-line bg-bg-subtle px-3 py-2.5 text-sm text-fg-muted">{dialCode(country)}</span>
               <Input id="phone" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit number" required />
             </div>
+          </Field>
+          <Field label="Invite code" htmlFor="ref" hint="Optional — earns free leads for you and whoever invited you.">
+            <Input id="ref" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} maxLength={32} placeholder="e.g. ABCD2345" />
           </Field>
           {turnstileEnabled && <Turnstile action="signup" onToken={setToken} />}
           <Button type="submit" loading={busy} className="mt-2 w-full">

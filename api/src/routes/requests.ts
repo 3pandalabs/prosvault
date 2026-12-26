@@ -7,6 +7,7 @@ import { db } from "../db/index.js";
 import { categories, leads, proCategories, proProfiles, quotes, reviews, serviceRequests, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { invalid, notFound } from "../lib/errors.js";
+import { autoQuoteForNewLeads } from "../lib/autoQuote.js";
 import { matchProsForRequest } from "../lib/matching.js";
 import { notifyNewLead } from "../lib/notify.js";
 import { registerRateLimit } from "../plugins/rateLimit.js";
@@ -133,6 +134,14 @@ export async function requestRoutes(fastify: FastifyInstance) {
           country: request.country,
           customerId: request.customerId,
         },
+        proIds,
+        (m) => req.log.info({ requestId: request.id }, m),
+      );
+
+      // B2 Instant Match: pros with an auto-quote rule respond immediately (free
+      // unlock + quote on their behalf). Fire-and-forget; never blocks the post.
+      autoQuoteForNewLeads(
+        { id: request.id, categoryId: request.categoryId, country: request.country, title: request.title, customerId: request.customerId },
         proIds,
         (m) => req.log.info({ requestId: request.id }, m),
       );
