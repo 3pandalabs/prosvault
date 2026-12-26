@@ -43,6 +43,13 @@
       "when": 1798310821002,
       "tag": "0005_wakeful_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798312600273,
+      "tag": "0006_friendly_machine_man",
+      "breakpoints": true
     }
   ]
 }

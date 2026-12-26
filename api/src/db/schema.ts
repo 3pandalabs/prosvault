@@ -222,6 +222,24 @@ export const proCategories = pgTable(
   ],
 );
 
+// Saved / shortlisted pros (A3): a customer favourites a pro to re-contact later.
+export const savedPros = pgTable(
+  "saved_pros",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    proId: uuid("pro_id")
+      .notNull()
+      .references(() => proProfiles.id, { onDelete: "cascade" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("saved_pros_pk").on(t.userId, t.proId),
+    index("saved_pros_user").on(t.userId, t.createdAt),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Service requests (jobs a customer posts) + leads fanned out to matching pros
 // ---------------------------------------------------------------------------
