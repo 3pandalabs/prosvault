@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { BadgeCheck, MapPin } from "lucide-react";
+import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { api, type Category, type Country, type Pro } from "@/lib/api";
 import { Badge, Button, Card, Input, Select, Spinner, Stars } from "@/components/ui";
 import { ProPhoto } from "@/components/ProPhoto";
@@ -111,11 +111,18 @@ function Browse() {
                 <CardThumb pro={p} />
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold">{p.businessName}</h3>
-                  {p.verified && (
-                    <Badge tone="green">
-                      <BadgeCheck className="h-3.5 w-3.5" /> Verified
-                    </Badge>
-                  )}
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                    {p.tier === "top" && (
+                      <Badge tone="amber">
+                        <Award className="h-3.5 w-3.5" /> Top Pro
+                      </Badge>
+                    )}
+                    {p.verified && (
+                      <Badge tone="green">
+                        <BadgeCheck className="h-3.5 w-3.5" /> Verified
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <div className="mt-1 flex items-center gap-3 text-sm text-fg-muted">
                   <Stars value={p.rating.avg} count={p.rating.count} />

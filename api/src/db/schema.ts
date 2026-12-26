@@ -182,6 +182,12 @@ export const proProfiles = pgTable(
     ratingAvg: doublePrecision("rating_avg").notNull().default(0),
     ratingCount: integer("rating_count").notNull().default(0),
     jobsCompleted: integer("jobs_completed").notNull().default(0),
+    // Response-time reputation (C1 tiers). respondedLeadsCount = leads that got a
+    // quote; fastResponseCount = those quoted within the SLA window after unlock.
+    // Both bumped in the quote-create transaction; the tier is derived in
+    // proPublicView (lib/pros.ts), not stored.
+    respondedLeadsCount: integer("responded_leads_count").notNull().default(0),
+    fastResponseCount: integer("fast_response_count").notNull().default(0),
     photoKeys: jsonb("photo_keys").$type<string[]>().notNull().default([]),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),

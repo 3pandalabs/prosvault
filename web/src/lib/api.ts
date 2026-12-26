@@ -36,6 +36,8 @@ export type Pro = {
   verified: boolean;
   rating: { avg: number; count: number };
   jobsCompleted: number;
+  tier: "top" | null;
+  responseTime: { fast: number; responded: number };
   photoKeys: string[];
   categories: CategoryRef[];
 };
