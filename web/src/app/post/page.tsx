@@ -34,6 +34,18 @@ function PostForm() {
   // B1 direct contact: when ?pro=<id> is present, this request goes to that one pro.
   const [targetPro, setTargetPro] = useState<Pro | null>(null);
   const proId = params.get("pro");
+  // B4 geo matching: optional precise location so nearby pros match by distance.
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoErr, setGeoErr] = useState("");
+
+  function detectLocation() {
+    setGeoErr("");
+    if (!navigator.geolocation) return setGeoErr("Location isn't available in this browser.");
+    navigator.geolocation.getCurrentPosition(
+      (p) => setCoords({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => setGeoErr("Couldn't get your location — your city is enough."),
+    );
+  }
 
   // Auth gate
   useEffect(() => {
@@ -100,6 +112,8 @@ function PostForm() {
         description: description || undefined,
         city,
         area: area || undefined,
+        lat: coords?.lat,
+        lng: coords?.lng,
         timing,
         budgetMinMinor: min,
         budgetMaxMinor: max,
@@ -231,6 +245,13 @@ function PostForm() {
             <Field label={country === "US" ? "ZIP (optional)" : "PIN / area (optional)"} htmlFor="area">
               <Input id="area" value={area} onChange={(e) => setArea(e.target.value)} maxLength={40} />
             </Field>
+          </div>
+          <div className="mb-3 flex items-center gap-2 text-sm text-fg-muted">
+            <Button type="button" size="sm" variant="ghost" onClick={detectLocation}>
+              {coords ? "Location added ✓" : "Use my location (optional)"}
+            </Button>
+            <span className="text-xs">Helps nearby pros find your job.</span>
+            {geoErr && <span className="text-xs">{geoErr}</span>}
           </div>
           <Field label="When?" htmlFor="timing">
             <Select id="timing" value={timing} onChange={(e) => setTiming(e.target.value as typeof timing)}>
