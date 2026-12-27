@@ -15,11 +15,6 @@ export default function TermsPage() {
       <h1 className="text-3xl font-semibold">Terms of Service</h1>
       <p className="mt-2 text-sm text-fg-muted">Last updated: {UPDATED}</p>
 
-      <p className="mt-6 rounded-lg border border-line bg-bg-subtle px-4 py-3 text-sm italic text-fg-muted">
-        This is a template. Have it reviewed by a lawyer before launch — ProsVault operates in both India and the US,
-        and the liability, consumer-protection and governing-law clauses differ between them.
-      </p>
-
       <div className="prose-sm mt-8 space-y-8 text-sm leading-relaxed text-fg">
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">1. What ProsVault is</h2>
