@@ -15,11 +15,6 @@ export default function PrivacyPage() {
       <h1 className="text-3xl font-semibold">Privacy Policy</h1>
       <p className="mt-2 text-sm text-fg-muted">Last updated: {UPDATED}</p>
 
-      <p className="mt-6 rounded-lg border border-line bg-bg-subtle px-4 py-3 text-sm italic text-fg-muted">
-        This is a template. Have it reviewed by a lawyer before launch — especially the India (DPDP Act) and US
-        (CCPA/CPRA and state law) sections, which differ.
-      </p>
-
       <div className="prose-sm mt-8 space-y-8 text-sm leading-relaxed text-fg">
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">1. Who we are and what ProsVault is</h2>
@@ -75,9 +70,8 @@ export default function PrivacyPage() {
             features for pros, any payment-gateway data would be handled by that gateway, not stored by us.
           </p>
           <p>
-            Until December 2026, pros could choose to save a UPI ID or payment app handle on their profile. We no longer
-            ask for these, use them or show them to anyone, but some older saved values may remain in our database until
-            they are cleared. Contact us if you want yours deleted.
+            Until December 2026, pros could choose to save a UPI ID or payment app handle on their profile. We have
+            deleted those saved values and no longer ask for them. Copies may remain in our backups for a limited time.
           </p>
         </section>
 
