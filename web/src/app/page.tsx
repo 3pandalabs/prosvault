@@ -42,7 +42,7 @@ export default function Home() {
             <p className="mt-3 font-medium text-accent-strong">{TERMS.free}</p>
 
             <form onSubmit={search} className="mx-auto mt-8 flex max-w-xl flex-col gap-2 sm:flex-row">
-              <div className="w-full sm:w-28">
+              <div className="w-full shrink-0 sm:w-32">
                 <Select value={country} onChange={(e) => setCountry(e.target.value as Country)} aria-label="Country">
                   <option value="IN">🇮🇳 India</option>
                   <option value="US">🇺🇸 USA</option>

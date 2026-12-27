@@ -488,7 +488,7 @@ export const autoQuoteRules = pgTable(
 // Scheduling + booking (B3, TaskRabbit-style). A pro publishes a weekly
 // availability (recurring windows, interpreted in the pro's timezone) and booking
 // settings; a customer picks a slot and books it. The service payment stays
-// NO-CUSTODY: a confirmed booking surfaces the pro's own UPI/P2P payout so the
+// off-platform: on a confirmed booking the
 // customer pays them directly, however they agree; ProsVault is not involved.
 // ---------------------------------------------------------------------------
 
