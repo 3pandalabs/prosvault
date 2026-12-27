@@ -32,9 +32,8 @@ export default function PrivacyPage() {
           </p>
           <p>
             Crucially, <strong>ProsVault does not handle the payment for the service itself</strong>. When a customer
-            hires a pro, they pay the pro directly (for example by UPI in India or a peer-to-peer transfer in the US).
-            We never take custody of that money, so we do not collect or store your bank account or card details for
-            service payments.
+            hires a pro, the two of them agree how to pay and the customer pays the pro directly. We never hold that money and
+            we do not collect payment details for jobs.
           </p>
         </section>
 
@@ -52,12 +51,11 @@ export default function PrivacyPage() {
               and phone number).
             </li>
             <li>
-              <strong>Pro profiles:</strong> business name, bio, service categories, service areas, portfolio photos,
-              ratings and reviews, and — if you add one — your payment handle (UPI VPA, or a US peer-to-peer handle) so
-              customers can pay you directly.
+              <strong>Pro profiles:</strong> your name or business name, bio, service categories, service areas,
+              portfolio photos, ratings and reviews.
             </li>
             <li>
-              <strong>Optional identity (KYC) documents</strong> if a pro chooses to get verified.
+              <strong>Optional identity (KYC) documents</strong> if a pro chooses to have their ID checked.
             </li>
             <li>
               <strong>Messages</strong> you send through the in-app chat.
@@ -72,9 +70,14 @@ export default function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">3. What we don&apos;t collect</h2>
           <p>
-            We do <strong>not</strong> collect or store bank account numbers or card details for the customer-to-pro
-            service payment — that money moves directly between you and the pro, off-platform. If we ever enable paid
-            lead credits for pros, any payment-gateway data would be handled by that gateway, not stored by us.
+            We do <strong>not</strong> collect payment details for jobs: no bank account numbers, card details, UPI IDs or
+            payment app handles. That money moves directly between the customer and the pro. If we ever enable paid
+            features for pros, any payment-gateway data would be handled by that gateway, not stored by us.
+          </p>
+          <p>
+            Until December 2026, pros could choose to save a UPI ID or payment app handle on their profile. We no longer
+            ask for these, use them or show them to anyone, but some older saved values may remain in our database until
+            they are cleared. Contact us if you want yours deleted.
           </p>
         </section>
 

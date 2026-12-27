@@ -181,7 +181,7 @@ export default function ProfilePage() {
             Dashboard
           </Button>
         </Link>
-        {pro && (
+        {pro && me.paymentsEnabled && (
           <Link href="/wallet">
             <Button variant="outline" size="sm">
               <Wallet className="h-4 w-4" /> Wallet

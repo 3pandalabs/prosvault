@@ -1,13 +1,14 @@
 "use client";
 
-// B3: bookings dashboard. Customers see their bookings (with how to pay the pro
-// directly once confirmed); pros see incoming requests to confirm/decline/complete.
+// B3: bookings dashboard. Customers see their bookings (with a pay-directly
+// note once confirmed); pros see incoming requests to confirm/decline/complete.
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Phone } from "lucide-react";
 import { api, type CustomerBooking, errorMessage, type ProBooking } from "@/lib/api";
 import { formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
+import { PayNote } from "@/components/PayNote";
 import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
 
 const STATUS_TONE: Record<string, "neutral" | "accent" | "green" | "amber"> = {
@@ -144,25 +145,7 @@ export default function BookingsPage() {
                   {b.categoryName} · {whenText(b.startAt, b.endAt)}
                   {b.priceMinor != null ? ` · ${formatMinor(b.priceMinor, b.country)}` : ""}
                 </p>
-                {b.status === "confirmed" && b.payout && (
-                  <div className="mt-2 rounded-lg bg-bg-subtle p-3 text-sm">
-                    <p className="font-medium">Pay {b.businessName} directly</p>
-                    {b.payment ? (
-                      <p className="mt-1">
-                        {b.payment.link ? (
-                          <a href={b.payment.link} className="text-accent-strong hover:underline">{b.payment.text}</a>
-                        ) : (
-                          b.payment.text
-                        )}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-fg-muted">
-                        {b.payout.rail === "upi" ? "UPI" : b.payout.rail}: <span className="font-medium">{b.payout.handle}</span>
-                      </p>
-                    )}
-                    <p className="mt-1 text-xs text-fg-muted">ProsVault never handles this payment.</p>
-                  </div>
-                )}
+                {b.status === "confirmed" && <PayNote className="mt-2" />}
                 {(b.status === "requested" || b.status === "confirmed") && (
                   <div className="mt-3">
                     <Button size="sm" variant="ghost" loading={busyId === b.id} onClick={() => act(b.id, "cancel")}>Cancel booking</Button>

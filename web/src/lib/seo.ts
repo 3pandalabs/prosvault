@@ -103,15 +103,10 @@ export function citiesByCountry(country: Country): SeoCity[] {
   return CITIES.filter((c) => c.country === country);
 }
 
-/** "pay them directly over UPI" (IN) / "pay them directly in your payment app" (US). */
-export function payPhrase(country: Country): string {
-  return country === "IN" ? "pay them directly over UPI" : "pay them directly in your payment app (Venmo, Zelle, Cash App or PayPal)";
-}
-
 export function pageTitle(p: ServicePage): string {
   return `${p.category.plural} in ${p.city.name}`;
 }
 
 export function pageDescription(p: ServicePage): string {
-  return `Find and hire trusted ${p.category.plural.toLowerCase()} in ${p.city.name} for ${p.category.blurb}. Post your job free, compare quotes from verified local pros, then hire the one you like and ${payPhrase(p.city.country)}.`;
+  return `Find and hire trusted ${p.category.plural.toLowerCase()} in ${p.city.name} for ${p.category.blurb}. Post your job free, compare quotes from local pros, then hire the one you like and pay them directly.`;
 }

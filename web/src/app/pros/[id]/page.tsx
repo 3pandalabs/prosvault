@@ -52,7 +52,7 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
               )}
               {pro.verified && (
                 <Badge tone="green">
-                  <BadgeCheck className="h-3.5 w-3.5" /> Verified
+                  <BadgeCheck className="h-3.5 w-3.5" /> ID verified
                 </Badge>
               )}
             </div>
@@ -85,6 +85,10 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
           <p className="mt-3 text-sm text-fg-muted">Serves: {pro.serviceAreas.join(", ")}</p>
         )}
       </Card>
+
+      {pro.verified && (
+        <p className="mt-2 text-xs text-fg-muted">ID verified means we checked this pro&apos;s ID. It is not a background check.</p>
+      )}
 
       <BookProPanel proId={pro.id} country={pro.country} categories={pro.categories} />
 

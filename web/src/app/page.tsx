@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck, ClipboardList, MessageSquareQuote, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, Briefcase, ClipboardList, MessageSquareQuote } from "lucide-react";
 import { api, type Category, type Country } from "@/lib/api";
+import { TERMS } from "@/lib/terms";
 import { Button, Card, Select, Spinner } from "@/components/ui";
 
 export default function Home() {
@@ -35,9 +36,10 @@ export default function Home() {
           <div className="mx-auto max-w-2xl text-center">
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Hire trusted local pros</h1>
             <p className="mt-4 text-lg text-fg-muted">
-              Tell us what you need done — from a plumber to a CA to a web developer. Get quotes from verified local pros, then
-              hire the one you like and pay them directly. Free to post.
+              Tell us what you need done — from a plumber to a CA to a web developer. Get quotes from local pros, then
+              hire the one you like.
             </p>
+            <p className="mt-3 font-medium text-accent-strong">{TERMS.free}</p>
 
             <form onSubmit={search} className="mx-auto mt-8 flex max-w-xl flex-col gap-2 sm:flex-row">
               <div className="w-full sm:w-28">
@@ -69,8 +71,8 @@ export default function Home() {
         <div className="mt-8 grid gap-5 sm:grid-cols-3">
           {[
             { icon: ClipboardList, title: "Post your job", body: "Describe what you need and where. Takes a minute and it's free." },
-            { icon: MessageSquareQuote, title: "Get quotes", body: "Verified local pros who do that work send you quotes and messages." },
-            { icon: BadgeCheck, title: "Hire & pay directly", body: "Compare, pick your pro, and pay them directly — no platform cut on the job." },
+            { icon: MessageSquareQuote, title: "Get quotes", body: "Local pros who do that work send you quotes and messages." },
+            { icon: BadgeCheck, title: "Hire & pay directly", body: "Compare, pick your pro, and pay them directly. ProsVault takes no cut." },
           ].map(({ icon: Icon, title, body }) => (
             <Card key={title}>
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent-strong">
@@ -107,10 +109,10 @@ export default function Home() {
       <section className="mx-auto mt-14 max-w-6xl px-4">
         <div className="flex flex-col items-center justify-between gap-4 rounded-2xl bg-accent px-6 py-10 text-accent-fg sm:flex-row">
           <div className="flex items-center gap-4">
-            <Wallet className="h-10 w-10 shrink-0" />
+            <Briefcase className="h-10 w-10 shrink-0" />
             <div>
               <h2 className="text-xl font-semibold">Are you a pro?</h2>
-              <p className="text-sm text-accent-fg/90">Get matched with local customers looking for your services. Leads are free right now.</p>
+              <p className="text-sm text-accent-fg/90">Get matched with local customers looking for your services. Individuals are welcome, no company needed. Free to join, no lead fees, and customers pay you directly.</p>
             </div>
           </div>
           <Button variant="outline" className="shrink-0 border-white/40 bg-white/10 text-white hover:bg-white/20" onClick={() => (window.location.href = "/pro/onboard")}>

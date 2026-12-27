@@ -9,7 +9,7 @@ import { SITE_URL } from "@/lib/site";
 
 const TITLE = "ProsVault — Hire trusted local pros | by 3PandaLabs";
 const DESCRIPTION =
-  "Post what you need done — plumbing, cleaning, a CA, a web developer — and get quotes from verified local pros in India and the US. Free to post. You pay the pro directly.";
+  "Post what you need done — plumbing, cleaning, a CA, a web developer — and get quotes from local pros in India and the US. Free for customers and pros. You pay the pro directly.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

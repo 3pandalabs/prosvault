@@ -87,7 +87,7 @@ export default function SignupPage() {
               <Input id="phone" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="10-digit number" required />
             </div>
           </Field>
-          <Field label="Invite code" htmlFor="ref" hint="Optional — earns free leads for you and whoever invited you.">
+          <Field label="Invite code" htmlFor="ref" hint="Optional. Use it if someone invited you.">
             <Input id="ref" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} maxLength={32} placeholder="e.g. ABCD2345" />
           </Field>
           {turnstileEnabled && <Turnstile action="signup" onToken={setToken} />}

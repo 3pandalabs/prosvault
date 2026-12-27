@@ -7,7 +7,6 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export type Country = "IN" | "US";
-export type UsRail = "venmo" | "zelle" | "cashapp" | "paypal";
 
 export type User = {
   id: string;
@@ -20,7 +19,8 @@ export type User = {
   createdAt: string;
 };
 export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
-export type Me = { user: User; pro: { id: string; status: string } | null };
+/** `paymentsEnabled` false/missing = free mode: hide wallet and lead-credit features. */
+export type Me = { user: User; pro: { id: string; status: string } | null; paymentsEnabled?: boolean };
 
 export type Category = { id: string; slug: string; name: string; groupKey: "home" | "professional"; sortOrder: number };
 export type CategoryRef = { id: string; slug: string; name: string };
@@ -43,9 +43,6 @@ export type Pro = {
 };
 export type ProOwn = Pro & {
   verification: "unverified" | "pending" | "verified" | "rejected";
-  payUpiVpa: string | null;
-  payRail: UsRail | null;
-  payHandle: string | null;
   walletBalanceMinor: number;
   serviceRadiusKm: number | null;
   baseLat: number | null;
@@ -87,12 +84,9 @@ export type Booking = {
   note: string;
   createdAt: string;
 };
-export type PaymentInstruction = { rail: string; link: string | null; text: string; handle: string; amountMinor: number };
 export type CustomerBooking = Booking & {
   categoryName: string;
   businessName: string;
-  payout: { rail: string; handle: string } | null;
-  payment: PaymentInstruction | null;
 };
 export type ProBooking = Booking & { categoryName: string; customerName: string; contact: { name: string; phone: string } };
 
@@ -322,6 +316,7 @@ const MESSAGE_COPY: Record<string, string> = {
 export interface ReferralInfo {
   code: string;
   link: string;
+  paymentsEnabled?: boolean;
   rewardLeads: { referrer: number; referred: number };
   stats: { invited: number; qualified: number; earnedMinor: number };
   referrals: { id: string; name: string; status: "pending" | "qualified"; earnedMinor: number; qualifiedAt: string | null; createdAt: string }[];
