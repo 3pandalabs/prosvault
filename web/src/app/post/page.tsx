@@ -185,7 +185,8 @@ function PostForm() {
       {targetPro && (
         <div className="mb-4">
           <Alert tone="info">
-            You&apos;re contacting <strong>{targetPro.businessName}</strong> directly — only they&apos;ll see this request.
+            You&apos;re contacting <strong>{targetPro.businessName}</strong>{" "}
+            directly — only they&apos;ll see this request.
           </Alert>
         </div>
       )}
