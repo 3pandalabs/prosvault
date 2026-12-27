@@ -3,7 +3,6 @@
 // search engines pick up the structured data.
 
 import type { ServicePage } from "@/lib/seo";
-import { payPhrase } from "@/lib/seo";
 
 function faqs(p: ServicePage): { q: string; a: string }[] {
   const pros = p.category.plural.toLowerCase();
@@ -15,11 +14,11 @@ function faqs(p: ServicePage): { q: string; a: string }[] {
     },
     {
       q: `How much does it cost to hire ${pros} in ${city}?`,
-      a: `Posting a job and getting quotes is free for customers. Each pro sets their own price, so you can compare quotes before you hire. When you hire, you ${payPhrase(p.city.country)} — ProsVault never takes a cut of the job.`,
+      a: `Posting a job and getting quotes is free. Each pro sets their own price, so you can compare quotes before you hire. When you hire, you agree how to pay and pay the pro directly. ProsVault takes no cut.`,
     },
     {
       q: `Are the ${pros} on ProsVault verified?`,
-      a: `Pros can complete identity verification (KYC) and earn a verified badge, and every pro builds up ratings and reviews from past customers. You can see all of this before you choose who to hire.`,
+      a: `Pros can choose to have their ID checked and earn an ID verified badge. It is an ID check, not a background check. Every pro builds up ratings and reviews from past customers. You can see all of this before you choose who to hire.`,
     },
     {
       q: `How quickly will I get quotes?`,

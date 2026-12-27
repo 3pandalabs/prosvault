@@ -30,9 +30,10 @@ export default function ProProfile() {
     <Screen refreshing={data.loading} onRefresh={() => void data.reload()}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <H1>{pro.businessName}</H1>
-        {pro.verified ? <Badge label="Verified" tone="good" /> : null}
+        {pro.verified ? <Badge label="ID verified" tone="good" /> : null}
       </View>
       <Stars avg={pro.rating.avg} count={pro.rating.count} />
+      {pro.verified ? <P muted>ID verified means we checked this pro&apos;s ID. It is not a background check.</P> : null}
 
       <Card>
         {pro.bio ? <P>{pro.bio}</P> : <P muted>No bio yet.</P>}

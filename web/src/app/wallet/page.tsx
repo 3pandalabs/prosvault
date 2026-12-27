@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -12,6 +13,7 @@ import {
   type WalletViewExt,
 } from "@/lib/paymentsApi";
 import { useAuth } from "@/lib/session";
+import { TERMS } from "@/lib/terms";
 import { Alert, Badge, Button, Card, Input, Spinner } from "@/components/ui";
 
 // Razorpay Checkout is loaded from the gateway's CDN at runtime (external script;
@@ -50,7 +52,7 @@ export default function WalletPage() {
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login?next=/wallet");
-    if (!loading && me && !me.pro) router.replace("/pro/onboard");
+    if (!loading && me?.paymentsEnabled && !me.pro) router.replace("/pro/onboard");
   }, [loading, me, router]);
 
   function refreshWallet() {
@@ -58,7 +60,7 @@ export default function WalletPage() {
   }
 
   useEffect(() => {
-    if (!me?.pro) return;
+    if (!me?.pro || !me.paymentsEnabled) return;
     refreshWallet();
     paymentsApi
       .invoices()
@@ -76,6 +78,20 @@ export default function WalletPage() {
   }, [me]);
 
   if (loading || !me) return <Spinner />;
+  // Free mode: no balance, top-up or history, just say so.
+  if (!me.paymentsEnabled || (w && !w.paymentsEnabled)) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-12">
+        <Card className="text-center">
+          <h1 className="text-2xl font-semibold">ProsVault is free right now</h1>
+          <p className="mt-2 text-sm text-fg-muted">There is nothing to top up. {TERMS.free}</p>
+          <Link href="/dashboard" className="mt-4 inline-block text-sm font-medium text-accent-strong hover:underline">
+            Go to your dashboard
+          </Link>
+        </Card>
+      </main>
+    );
+  }
   if (err) return <main className="mx-auto max-w-2xl px-4 py-12"><Alert>{err}</Alert></main>;
   if (!w) return <Spinner />;
 
@@ -148,11 +164,6 @@ export default function WalletPage() {
       <Card className="mt-5">
         <p className="text-sm text-fg-muted">Balance</p>
         <p className="text-3xl font-semibold">{formatMinor(w.balanceMinor, country)}</p>
-        {!w.paymentsEnabled && (
-          <div className="mt-3">
-            <Alert tone="success">Leads are free right now — no credits needed. We&apos;ll add top-ups before charging begins.</Alert>
-          </div>
-        )}
       </Card>
 
       {w.paymentsEnabled && (

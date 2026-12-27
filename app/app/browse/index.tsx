@@ -44,7 +44,7 @@ export default function BrowsePros() {
         <Card key={p.id} onPress={() => router.push(`/browse/${p.id}`)}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <H2>{p.businessName}</H2>
-            {p.verified ? <Badge label="Verified" tone="good" /> : null}
+            {p.verified ? <Badge label="ID verified" tone="good" /> : null}
           </View>
           <Stars avg={p.rating.avg} count={p.rating.count} />
           <P muted>

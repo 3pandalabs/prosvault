@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
 const BADGE: Record<ProOwn["verification"], { tone: "neutral" | "green" | "amber" | "red"; label: string }> = {
   unverified: { tone: "neutral", label: "Not verified" },
   pending: { tone: "amber", label: "Under review" },
-  verified: { tone: "green", label: "Verified" },
+  verified: { tone: "green", label: "ID verified" },
   rejected: { tone: "red", label: "Rejected" },
 };
 
@@ -62,7 +62,7 @@ export default function VerifyPage() {
         <h1 className="text-2xl font-semibold">Get verified</h1>
       </div>
       <p className="mb-6 text-sm text-fg-muted">
-        Verified pros win more work. Upload a government ID and our team reviews it. Your ID is private — customers never see it.
+        An ID verified badge helps customers trust you. Upload a government ID and our team reviews it. Your ID is private, and customers never see it. This is an ID check, not a background check.
       </p>
 
       <Card>
@@ -76,7 +76,7 @@ export default function VerifyPage() {
         {err && <div className="mt-4"><Alert>{err}</Alert></div>}
 
         {pro.verification === "verified" ? (
-          <p className="mt-4 text-sm text-fg-muted">You&apos;re verified. The badge shows on your profile and quotes.</p>
+          <p className="mt-4 text-sm text-fg-muted">Your ID is verified. The badge shows on your profile and quotes.</p>
         ) : pro.verification === "pending" ? (
           <p className="mt-4 text-sm text-fg-muted">Your ID is under review. We&apos;ll update your badge once it&apos;s checked.</p>
         ) : (

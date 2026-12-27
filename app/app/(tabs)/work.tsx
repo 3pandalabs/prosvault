@@ -5,23 +5,24 @@ import { useLoader } from "../../src/hooks/useAsync";
 import { useAuth } from "../../src/hooks/useAuth";
 import { myLeads, myQuotes } from "../../src/lib/api";
 import { budgetLabel, formatMinor, formatWhen, TIMING_LABEL } from "../../src/lib/format";
-import { LEAD_STATUS, QUOTE_STATUS } from "../../src/lib/labels";
+import { FREE_LINE, LEAD_STATUS, QUOTE_STATUS } from "../../src/lib/labels";
 import { colors } from "../../src/lib/theme";
 
 export default function Work() {
   const router = useRouter();
-  const { user, pro } = useAuth();
+  const { pro } = useAuth();
 
   // Only a pro has leads/quotes. The /me stub tells us whether a profile exists.
   if (!pro) {
     return (
       <Screen>
         <Card>
-          <H2>Grow your business on ProsVault</H2>
+          <H2>Offer your services on ProsVault</H2>
           <P muted>
-            Create a pro profile and we'll match you with local jobs. See a lead, unlock the customer's contact (free
-            right now), and send a quote. Customers pay you directly — ProsVault never holds that money.
+            Create a pro profile and we&apos;ll match you with local jobs. See a lead, unlock the customer&apos;s contact, and send
+            a quote. Individuals are welcome, no company needed.
           </P>
+          <P muted>{FREE_LINE}</P>
           <Button title="Become a pro" icon="hammer" onPress={() => router.push("/pro/onboard")} />
         </Card>
       </Screen>
@@ -46,12 +47,9 @@ function ProWork() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      {leads.data ? (
+      {leads.data?.paymentsEnabled ? (
         <Card>
-          <KV
-            k="Lead credits"
-            v={leads.data.paymentsEnabled ? formatMinor(leads.data.walletBalanceMinor, country) : "Free while in beta"}
-          />
+          <KV k="Lead credits" v={formatMinor(leads.data.walletBalanceMinor, country)} />
         </Card>
       ) : null}
 

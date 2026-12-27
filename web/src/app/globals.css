@@ -30,7 +30,7 @@
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden: that would break the sticky header */
 }
 
 body {
@@ -40,6 +40,5 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-a {
-  color: inherit;
-}
+/* No bare `a { color }` rule here: unlayered CSS beats Tailwind's text-* classes on
+   links (Tailwind's base already makes links inherit). */

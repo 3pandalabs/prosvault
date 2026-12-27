@@ -18,7 +18,6 @@ import {
   pageDescription,
   pageSlug,
   pageTitle,
-  payPhrase,
 } from "@/lib/seo";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -67,8 +66,8 @@ export default async function ServiceLandingPage({ params }: { params: Promise<{
       <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
       <p className="mt-4 max-w-2xl text-lg text-fg-muted">
         Looking for {category.plural.toLowerCase()} in {city.name}? Post your job on ProsVault for{" "}
-        {category.blurb}, get quotes from verified local pros, then hire the one you like and{" "}
-        {payPhrase(city.country)}. Free to post — ProsVault never takes a cut of the job.
+        {category.blurb}, get quotes from local pros, then hire the one you like and pay them
+        directly. Free for customers and pros. ProsVault takes no cut.
       </p>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -86,8 +85,8 @@ export default async function ServiceLandingPage({ params }: { params: Promise<{
         <div className="mt-6 grid gap-5 sm:grid-cols-3">
           {[
             { icon: ClipboardList, title: "Post your job", body: `Describe what you need done in ${city.name}. It's free and takes a minute.` },
-            { icon: MessageSquareQuote, title: "Get quotes", body: `Verified ${category.plural.toLowerCase()} in ${city.name} send you quotes and messages.` },
-            { icon: BadgeCheck, title: "Hire & pay directly", body: `Compare, pick your pro, and ${payPhrase(city.country)}.` },
+            { icon: MessageSquareQuote, title: "Get quotes", body: `${category.plural} in ${city.name} send you quotes and messages.` },
+            { icon: BadgeCheck, title: "Hire & pay directly", body: "Compare, pick your pro, agree how to pay, and pay them directly." },
           ].map(({ icon: Icon, title: t, body }) => (
             <div key={t} className="rounded-xl border border-line bg-card p-5 shadow-sm">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent-strong">
@@ -105,9 +104,9 @@ export default async function ServiceLandingPage({ params }: { params: Promise<{
         <h2 className="text-2xl font-semibold">Why hire through ProsVault?</h2>
         <ul className="mt-4 space-y-2 text-sm leading-relaxed text-fg-muted">
           <li>• <strong className="text-fg">Free to post.</strong> You only ever pay the pro you hire — never ProsVault.</li>
-          <li>• <strong className="text-fg">Verified pros.</strong> See KYC badges, ratings and reviews before you choose.</li>
+          <li>• <strong className="text-fg">Know who you hire.</strong> See ID verified badges (an ID check, not a background check), ratings and reviews before you choose.</li>
           <li>• <strong className="text-fg">You stay in control.</strong> Compare quotes and hire on your terms.</li>
-          <li>• <strong className="text-fg">No money held.</strong> You {payPhrase(city.country)}, straight to the pro.</li>
+          <li>• <strong className="text-fg">No money held.</strong> You pay the pro directly. ProsVault is not involved in the payment.</li>
         </ul>
       </section>
 

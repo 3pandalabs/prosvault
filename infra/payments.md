@@ -3,8 +3,8 @@
 ProsVault's only custodial money flow is a pro topping up their prepaid
 lead-credit wallet. It is **off by default** and ships fully built but inert:
 `PAYMENTS_ENABLED=false` and the gateway keys unset. The service payment
-(customer → pro) stays no-custody always (`lib/paymentRail.ts`) and is unaffected
-by any of this.
+(customer → pro) happens between them, outside ProsVault, and is
+unaffected by any of this.
 
 ## What's already built
 

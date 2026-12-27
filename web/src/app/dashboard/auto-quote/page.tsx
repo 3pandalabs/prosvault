@@ -2,7 +2,7 @@
 
 // B2 Instant Match: a pro pre-sets a price + message so ProsVault auto-sends a
 // quote the instant a matching lead comes in. Unlock stays free (A2); the pro is
-// only charged if the customer replies — same as a manual quote.
+// only charged if the customer replies, and only while payments are on.
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Zap } from "lucide-react";
@@ -108,7 +108,7 @@ export default function AutoQuotePage() {
       </div>
       <p className="mt-2 text-sm text-fg-muted">
         Respond instantly. When a new lead matches, ProsVault sends this quote on your behalf — so you never miss a fast-moving customer.
-        Unlocking stays free; you&apos;re only charged if the customer replies.
+        {me.paymentsEnabled ? "Unlocking stays free; you're only charged if the customer replies." : "It's free."}
       </p>
 
       <Card className="mt-6">

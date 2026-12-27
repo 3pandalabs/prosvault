@@ -87,6 +87,10 @@ async function payReferrer(tx: Tx, referralId: string, referrerId: string, rewar
 //      they already have a pro wallet, else leave it pending).
 //   2. As the INVITER: pay any already-qualified referrals whose referrer-leg was
 //      deferred because the inviter had no pro wallet until this very moment.
+// While PAYMENTS_ENABLED is off no lead credit is granted: an incoming referral
+// still qualifies (so tracking works) with zero rewards and both legs settled, so
+// nothing is owed on it later. Older legs that were already owed a non-zero reward
+// are left as they are; settleOwedReferrerLegs pays them once payments are on.
 // MUST run inside a db.transaction (applyWalletDelta locks the pro row).
 export async function settleReferralsForNewPro(tx: Tx, userId: string, proId: string, country: string, log: Log): Promise<void> {
   // (1) This user as the invitee.
@@ -97,9 +101,9 @@ export async function settleReferralsForNewPro(tx: Tx, userId: string, proId: st
     .for("update")
     .limit(1);
   if (incoming) {
-    const referredReward = env.REFERRAL_REFERRED_BONUS_LEADS * regionFor(country).defaultLeadPriceMinor;
+    const referredReward = !env.PAYMENTS_ENABLED ? 0 : env.REFERRAL_REFERRED_BONUS_LEADS * regionFor(country).defaultLeadPriceMinor;
     const [ref] = await tx.select({ country: users.country }).from(users).where(eq(users.id, incoming.referrerId)).limit(1);
-    const referrerReward = env.REFERRAL_REFERRER_BONUS_LEADS * regionFor(ref?.country).defaultLeadPriceMinor;
+    const referrerReward = !env.PAYMENTS_ENABLED ? 0 : env.REFERRAL_REFERRER_BONUS_LEADS * regionFor(ref?.country).defaultLeadPriceMinor;
     await tx
       .update(referrals)
       .set({ status: "qualified", qualifiedAt: sql`now()`, referrerRewardMinor: referrerReward, referredRewardMinor: referredReward })
@@ -113,6 +117,15 @@ export async function settleReferralsForNewPro(tx: Tx, userId: string, proId: st
   }
 
   // (2) This user as the inviter: settle any deferred referrer legs now that they have a wallet.
+  await settleOwedReferrerLegs(tx, userId, proId, log);
+}
+
+// Pay the inviter's qualified-but-unpaid referrals. No-op while payments are off.
+// Runs at pro creation, and lazily from GET /me/referral so an inviter who became a
+// pro while payments were off still collects older owed rewards once they are on.
+// MUST run inside a db.transaction.
+export async function settleOwedReferrerLegs(tx: Tx, userId: string, proId: string, log: Log): Promise<void> {
+  if (!env.PAYMENTS_ENABLED) return;
   const owed = await tx
     .select({ id: referrals.id, reward: referrals.referrerRewardMinor })
     .from(referrals)

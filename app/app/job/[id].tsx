@@ -17,6 +17,7 @@ import {
   StarPicker,
   Stars,
 } from "../../src/components/ui";
+import { PayNote } from "../../src/components/PayNote";
 import { useAction, useLoader } from "../../src/hooks/useAsync";
 import { acceptQuote, closeRequest, declineQuote, getRequest, leaveReview } from "../../src/lib/api";
 import { budgetLabel, formatMinor, formatWhen, TIMING_LABEL } from "../../src/lib/format";
@@ -91,6 +92,8 @@ export default function JobDetail() {
 
       <ErrorText>{act.error}</ErrorText>
 
+      {quotes.some((q) => q.status === "accepted") ? <PayNote /> : null}
+
       {request.status === "matched" || request.status === "closed" ? (
         <ReviewCard requestId={request.id} alreadyClosed={request.status === "closed"} onDone={() => void data.reload()} />
       ) : null}
@@ -106,7 +109,7 @@ export default function JobDetail() {
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
                 <H2>{q.businessName}</H2>
-                {q.proVerified ? <Badge label="Verified" tone="good" /> : null}
+                {q.proVerified ? <Badge label="ID verified" tone="good" /> : null}
               </View>
               <Badge label={qs.label} tone={qs.tone} />
             </View>

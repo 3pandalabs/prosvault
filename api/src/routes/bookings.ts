@@ -8,7 +8,6 @@ import { bookings, categories, proAvailability, proBookingSettings, proCategorie
 import { validateSlot, type Window } from "../lib/booking.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { notifyBookingDecision, notifyNewBooking } from "../lib/notify.js";
-import { buildPayment, payoutOf } from "../lib/paymentRail.js";
 import { proByUser } from "../lib/pros.js";
 import { formatMinor, regionFor, userTimezone } from "../lib/region.js";
 
@@ -47,8 +46,8 @@ function baseView(b: BookingRow) {
 export async function bookingRoutes(fastify: FastifyInstance) {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
-  // B3: a customer books a slot with a pro. No-custody: payment happens directly
-  // between them (surfaced on confirmation); ProsVault only coordinates the slot.
+  // B3: a customer books a slot with a pro. They arrange payment between
+  // themselves; ProsVault only coordinates the slot.
   app.post(
     "/pros/:id/book",
     {
@@ -176,17 +175,14 @@ export async function bookingRoutes(fastify: FastifyInstance) {
     };
   });
 
-  // B3: the caller-customer's bookings. A confirmed one carries the pro's own
-  // no-custody payout (how to pay them directly) + a ready payment instruction.
+  // B3: the caller-customer's bookings. `payout` and `payment` are always null:
+  // ProsVault does not collect or show payment details (old clients read the keys).
   app.get("/bookings/mine", { preHandler: requireAuth }, async (req) => {
     const rows = await db
       .select({
         b: bookings,
         categoryName: categories.name,
         businessName: proProfiles.businessName,
-        upiVpa: proProfiles.payUpiVpa,
-        payRail: proProfiles.payRail,
-        payHandle: proProfiles.payHandle,
       })
       .from(bookings)
       .innerJoin(categories, eq(categories.id, bookings.categoryId))
@@ -195,21 +191,13 @@ export async function bookingRoutes(fastify: FastifyInstance) {
       .orderBy(desc(bookings.startAt))
       .limit(200);
     return {
-      bookings: rows.map((x) => {
-        const payout = payoutOf({ upiVpa: x.upiVpa, payRail: x.payRail, payHandle: x.payHandle }, x.b.country as "IN" | "US");
-        const showPay = x.b.status === "confirmed" && payout;
-        const payment =
-          showPay && x.b.priceMinor != null
-            ? buildPayment({ rail: payout.rail, handle: payout.handle, payeeName: x.businessName, amountMinor: x.b.priceMinor, refId: x.b.id, purpose: "job payment" })
-            : null;
-        return {
-          ...baseView(x.b),
-          categoryName: x.categoryName,
-          businessName: x.businessName,
-          payout: showPay ? payout : null,
-          payment,
-        };
-      }),
+      bookings: rows.map((x) => ({
+        ...baseView(x.b),
+        categoryName: x.categoryName,
+        businessName: x.businessName,
+        payout: null,
+        payment: null,
+      })),
     };
   });
 

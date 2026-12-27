@@ -1,7 +1,7 @@
 // Regional configuration derived from a user's `country`. ProsVault has no
 // "society": a user lives in exactly one country (set at signup from their phone
 // dial code / explicit choice), and a job request inherits the poster's country.
-// Everything region-specific (currency, payment rail, phone dial code, lead
+// Everything region-specific (currency, phone dial code, lead
 // pricing, timezone) resolves from here so the rest of the code branches on a
 // config, never on a hard-coded "IN". See infra/regional-support.md.
 
@@ -18,8 +18,6 @@ export interface RegionConfig {
   currency: "INR" | "USD";
   currencySymbol: "₹" | "$";
   locale: "en-IN" | "en-US";
-  /** Which no-custody payout rail a pro uses to be paid by the customer. */
-  paymentRail: "upi" | "us_p2p";
   dialCode: "+91" | "+1";
   /** Validates a local phone number (national part, digits only, no dial code). */
   phoneNationalRe: RegExp;
@@ -41,7 +39,6 @@ const CONFIGS: Record<Country, RegionConfig> = {
     currency: "INR",
     currencySymbol: "₹",
     locale: "en-IN",
-    paymentRail: "upi",
     dialCode: "+91",
     phoneNationalRe: /^[6-9]\d{9}$/,
     defaultTimezone: "Asia/Kolkata",
@@ -53,7 +50,6 @@ const CONFIGS: Record<Country, RegionConfig> = {
     currency: "USD",
     currencySymbol: "$",
     locale: "en-US",
-    paymentRail: "us_p2p",
     dialCode: "+1",
     phoneNationalRe: /^\d{10}$/,
     defaultTimezone: "America/New_York",
@@ -65,11 +61,6 @@ const CONFIGS: Record<Country, RegionConfig> = {
 /** Resolve the config for a country, defaulting to IN for unknown/legacy values. */
 export function regionFor(country: string | null | undefined): RegionConfig {
   return isCountry(country) ? CONFIGS[country] : CONFIGS.IN;
-}
-
-/** How a pro is told the customer will pay them: "via UPI" (IN) or "via your payment app" (US). */
-export function payPhrase(country: string | null | undefined): string {
-  return regionFor(country).paymentRail === "upi" ? "via UPI" : "via your payment app";
 }
 
 /** Effective timezone for a user: their explicit `timezone`, else the country default. */

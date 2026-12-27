@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, type Category, errorMessage, type UsRail } from "@/lib/api";
+import { api, type Category, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/session";
+import { TERMS } from "@/lib/terms";
 import { ImageUploader } from "@/components/ImageUploader";
 import { Alert, Button, Card, Field, Input, Select, Spinner, Textarea } from "@/components/ui";
-
-const RAILS: UsRail[] = ["venmo", "zelle", "cashapp", "paypal"];
 
 export default function OnboardPage() {
   const { me, loading, refresh } = useAuth();
@@ -22,9 +21,6 @@ export default function OnboardPage() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [photoKeys, setPhotoKeys] = useState<string[]>([]);
   const [idProofKeys, setIdProofKeys] = useState<string[]>([]);
-  const [payUpiVpa, setPayUpiVpa] = useState("");
-  const [payRail, setPayRail] = useState<UsRail>("venmo");
-  const [payHandle, setPayHandle] = useState("");
   const [radiusKm, setRadiusKm] = useState("");
   const [radiusUnit, setRadiusUnit] = useState<"km" | "miles">("km");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -95,14 +91,6 @@ export default function OnboardPage() {
     if (picked.size === 0) return setErr("Pick at least one category you offer.");
     setBusy(true);
     try {
-      const payout =
-        country === "IN"
-          ? payUpiVpa
-            ? { payUpiVpa }
-            : {}
-          : payHandle
-            ? { payRail, payHandle }
-            : {};
       await api.createPro({
         businessName,
         bio: bio || undefined,
@@ -113,7 +101,6 @@ export default function OnboardPage() {
           .filter(Boolean),
         categoryIds: [...picked],
         photoKeys,
-        ...payout,
         ...(coords && radiusKm && Number(radiusKm) > 0
           ? {
               baseLat: coords.lat,
@@ -139,11 +126,11 @@ export default function OnboardPage() {
   return (
     <main className="mx-auto max-w-lg px-4 py-12">
       <h1 className="mb-2 text-2xl font-semibold">Become a pro</h1>
-      <p className="mb-6 text-sm text-fg-muted">Set up your profile so we can match you with local jobs. Leads are free right now.</p>
+      <p className="mb-6 text-sm text-fg-muted">Set up your profile so we can match you with local jobs. {TERMS.free}</p>
       <Card>
         <form onSubmit={submit}>
           {err && <div className="mb-4"><Alert>{err}</Alert></div>}
-          <Field label="Business / your name" htmlFor="bn">
+          <Field label="Your name or business name" htmlFor="bn" hint="Individuals are welcome. You don't need a company.">
             <Input id="bn" value={businessName} onChange={(e) => setBusinessName(e.target.value)} minLength={2} maxLength={120} required />
           </Field>
           <Field label="About you" htmlFor="bio" hint="Experience, what you specialise in.">
@@ -214,36 +201,14 @@ export default function OnboardPage() {
             onChange={setIdProofKeys}
             max={1}
             label="ID verification (optional)"
-            hint="Upload a government ID (image or PDF) to get a Verified badge. Only our team can see it."
+            hint="Upload a government ID (image or PDF) to get an ID verified badge. This is an ID check, not a background check. Only our team can see it."
           />
 
           <p className="mb-1.5 text-sm font-medium">How customers pay you</p>
-          <p className="mb-2 text-xs text-fg-muted">
-            Customers pay you directly — ProsVault never holds this money. You can add this later too.
-            {country === "IN"
-              ? " Your account is in India, so this is a UPI ID."
-              : " Your account is in the US, so this is a peer-to-peer payment app."}
+          <p className="mb-4 text-sm text-fg-muted">
+            You and the customer agree how they will pay you, and they pay you directly. ProsVault is not involved in the
+            payment and does not ask for your payment details.
           </p>
-          {country === "IN" ? (
-            <Field label="UPI ID (VPA)" htmlFor="upi">
-              <Input id="upi" value={payUpiVpa} onChange={(e) => setPayUpiVpa(e.target.value)} placeholder="name@bank" />
-            </Field>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Payment app" htmlFor="rail">
-                <Select id="rail" value={payRail} onChange={(e) => setPayRail(e.target.value as UsRail)}>
-                  {RAILS.map((r) => (
-                    <option key={r} value={r}>
-                      {r[0].toUpperCase() + r.slice(1)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Handle" htmlFor="handle">
-                <Input id="handle" value={payHandle} onChange={(e) => setPayHandle(e.target.value)} placeholder="@you" />
-              </Field>
-            </div>
-          )}
 
           <Button type="submit" loading={busy} className="mt-2 w-full">
             Create pro profile

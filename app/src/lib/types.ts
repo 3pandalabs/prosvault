@@ -2,7 +2,6 @@
 // API contract: change ROUTES.md first, then the API, then this file.
 
 export type Country = "IN" | "US";
-export type UsRail = "venmo" | "zelle" | "cashapp" | "paypal";
 
 export type User = {
   id: string;
@@ -43,9 +42,6 @@ export type Verification = "unverified" | "pending" | "verified" | "rejected";
 
 export type ProOwn = Pro & {
   verification: Verification;
-  payUpiVpa: string | null;
-  payRail: UsRail | null;
-  payHandle: string | null;
   walletBalanceMinor: number;
   serviceRadiusKm: number | null;
   baseLat: number | null;
@@ -161,9 +157,6 @@ export type CreateProInput = {
   serviceAreas: string[];
   categoryIds: string[];
   photoKeys?: string[];
-  payUpiVpa?: string;
-  payRail?: UsRail;
-  payHandle?: string;
   baseLat?: number;
   baseLng?: number;
   serviceRadiusKm?: number;

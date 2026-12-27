@@ -27,7 +27,7 @@ export default function TermsPage() {
             ProsVault is operated by 3PandaLabs LLC, USA (&ldquo;3PandaLabs&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;).
             ProsVault is an <strong>intermediary marketplace</strong> that connects customers who need a service with
             independent professionals (&ldquo;pros&rdquo;). We provide the platform where customers post job requests and
-            pros respond with quotes. We are not a party to the agreement between a customer and a pro.
+            pros respond with quotes. A pro can be an individual or a business. We are not a party to the job, to the agreement between a customer and a pro, or to the payment for it.
           </p>
         </section>
 
@@ -35,29 +35,33 @@ export default function TermsPage() {
           <h2 className="text-xl font-semibold">2. We don&apos;t employ or guarantee pros</h2>
           <p>
             Pros on ProsVault are <strong>independent contractors</strong>, not our employees or agents. We do not vet
-            pros beyond optional identity (KYC) checks that some pros choose to complete. A &ldquo;verified&rdquo; badge
-            only indicates that a pro submitted identity documents — it is not a guarantee of skill, licensing,
-            insurance, or the quality or safety of their work. You are responsible for satisfying yourself that a pro is
-            suitable before hiring them.
+            pros beyond an optional ID check that some pros choose to complete. &ldquo;ID verified&rdquo; or
+            &ldquo;verified&rdquo; means only that we checked an identity document. <strong>It is not a background
+            check</strong>, and it is not a guarantee of skill, licensing, insurance, or the quality or safety of their
+            work. You are responsible for satisfying yourself that a pro is suitable before hiring them.
           </p>
         </section>
 
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">3. Payments are direct between you and the pro</h2>
           <p>
-            <strong>ProsVault does not handle or take custody of the payment for a service.</strong> Customers pay pros
-            directly (for example by UPI in India or a peer-to-peer transfer in the US). We are not responsible for
-            collecting payment, issuing refunds, or resolving payment disputes for services. Agree on price, scope and
-            payment method directly with the pro before work begins.
+            <strong>ProsVault is not involved in the payment for a job and holds no money.</strong> Customers and pros
+            agree on the price, scope and way to pay between themselves, and the customer pays the pro directly. We do
+            not collect or show payment details for jobs.
+          </p>
+          <p>
+            We offer no guarantee and no refunds of job payments, and we do not collect payment or settle payment
+            disputes. To stay safe, pay after the work is done and avoid large upfront deposits. Transfers such as Zelle
+            or UPI usually cannot be reversed.
           </p>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold">4. Lead credits (pros)</h2>
+          <h2 className="text-xl font-semibold">4. ProsVault is free right now</h2>
           <p>
-            Pros may use a lead-credit wallet to unlock customer contact details for a job. <strong>Lead credits are
-            currently free.</strong> If we introduce paid lead credits in future, we will show the price before any
-            charge, and separate terms for purchases and refunds will apply. Lead credits have no cash value and are not
+            Using ProsVault is currently free for customers and pros. We charge no lead fees and take no cut of the job.
+            If we introduce paid features in future, we will show the price before any charge, and separate terms for
+            purchases and refunds will apply. Any lead credits already on an account have no cash value and are not
             transferable.
           </p>
         </section>
@@ -69,7 +73,7 @@ export default function TermsPage() {
             <li>You must be legally able to enter contracts in your country.</li>
             <li>Don&apos;t post unlawful, fraudulent, misleading, infringing or abusive content.</li>
             <li>Don&apos;t misrepresent your identity, qualifications or licensing.</li>
-            <li>Don&apos;t use the platform to spam, scrape, or circumvent fees or safety features.</li>
+            <li>Don&apos;t use the platform to spam, scrape, or get around safety features.</li>
             <li>We may suspend or remove accounts that break these terms.</li>
           </ul>
         </section>

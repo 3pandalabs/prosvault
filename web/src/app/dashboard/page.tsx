@@ -32,9 +32,9 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/dashboard/messages">
             <Button variant="outline">
               <MessageCircle className="h-4 w-4" /> Messages
@@ -89,11 +89,13 @@ export default function DashboardPage() {
                     <ShieldCheck className="h-4 w-4" /> Get verified
                   </Button>
                 </Link>
-                <Link href="/wallet">
-                  <Button variant="outline" size="sm">
-                    <Wallet className="h-4 w-4" /> Wallet
-                  </Button>
-                </Link>
+                {me.paymentsEnabled && (
+                  <Link href="/wallet">
+                    <Button variant="outline" size="sm">
+                      <Wallet className="h-4 w-4" /> Wallet
+                    </Button>
+                  </Link>
+                )}
               </div>
             </div>
           </Card>
@@ -101,7 +103,7 @@ export default function DashboardPage() {
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">Offer your services</h2>
-              <p className="text-sm text-fg-muted">Create a pro profile and get matched with local customers. Free right now.</p>
+              <p className="text-sm text-fg-muted">Create a pro profile and get matched with local customers. Individuals are welcome, no company needed. Free, and customers pay you directly.</p>
             </div>
             <Link href="/pro/onboard">
               <Button>Become a pro</Button>

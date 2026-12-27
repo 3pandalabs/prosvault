@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-// "Contact us" + an optional "Follow us" row for the footer. Icons are inline
+// "Follow us" row for the footer. Icons are inline
 // SVG in the footer's own text colour. An empty href hides the icon. Both
 // ProsVault accounts are live (FB page + @prosvault IG, linked 2026-12-24).
 const SOCIAL = [
@@ -9,31 +7,25 @@ const SOCIAL = [
 ].filter((s) => s.href);
 
 export function FollowUs({ className = "" }: { className?: string }) {
+  if (SOCIAL.length === 0) return null;
   return (
-    <div className={`flex basis-full flex-wrap items-center gap-x-5 gap-y-2 pb-2 text-sm ${className}`}>
-      <Link href="/contact" className="hover:text-fg hover:underline">
-        Contact us
-      </Link>
-      {SOCIAL.length > 0 && (
-        <span className="flex items-center gap-3 sm:ml-auto">
-          Follow us
-          {SOCIAL.map((s) => (
-            <a
-              key={s.label}
-              href={s.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={s.label}
-              title={s.label}
-              className="p-1 hover:opacity-70"
-            >
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
-                <path fillRule="evenodd" d={s.d} />
-              </svg>
-            </a>
-          ))}
-        </span>
-      )}
-    </div>
+    <span className={`flex items-center gap-3 ${className}`}>
+      Follow us
+      {SOCIAL.map((s) => (
+        <a
+          key={s.label}
+          href={s.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={s.label}
+          title={s.label}
+          className="p-1 hover:opacity-70"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5">
+            <path fillRule="evenodd" d={s.d} />
+          </svg>
+        </a>
+      ))}
+    </span>
   );
 }

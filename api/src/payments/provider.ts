@@ -6,8 +6,8 @@
 // see routes/webhooks.ts and infra/payments.md.
 //
 // Design note (infra/regional-support.md §payments): the service payment from a
-// customer to a pro is ALWAYS no-custody (lib/paymentRail.ts — UPI / US P2P deep
-// links). The ONLY custodial flow is a pro topping up lead credits, and even that
+// customer to a pro never touches ProsVault (they arrange it between themselves and
+// no payment details are collected). The ONLY custodial flow is a pro topping up lead credits, and even that
 // is off by default. IN → Razorpay (Orders API, UPI/card checkout), US → Stripe
 // (Checkout Session). Both correlate the later webhook by the topup id carried in
 // the gateway's notes/metadata, and credit via applyWalletDelta(kind="topup").

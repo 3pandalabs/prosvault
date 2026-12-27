@@ -50,7 +50,7 @@ export default function ServicesHubPage() {
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Browse local services</h1>
       <p className="mt-4 max-w-2xl text-lg text-fg-muted">
         Hire trusted local pros across India and the US. Pick a service and city, post your job free, and
-        get quotes from verified pros near you.
+        get quotes from pros near you.
       </p>
 
       <section className="mt-12">

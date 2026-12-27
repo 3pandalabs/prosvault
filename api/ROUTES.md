@@ -11,9 +11,9 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `POST /auth/verify-email` `{ token }` → `{ emailVerified }`. `POST /auth/verify-email/resend` (auth) → 204.
 
 ## Me (`routes/users.ts`)
-- `GET /me` (auth) → `{ user, pro: {id,status}|null }`.
+- `GET /me` (auth) → `{ user, pro: {id,status}|null, paymentsEnabled }`. Clients hide wallet / lead-credit features while `paymentsEnabled` is false.
 - `GET /me/saved-pros` (auth) → `{ pros: [public view] }`. A3: the caller's saved/shortlisted pros, newest-saved first (toggle via `POST /pros/:id/save`).
-- `GET /me/referral` (auth) → `{ code, link, rewardLeads:{referrer,referred}, stats:{invited,qualified,earnedMinor}, referrals:[{id,name,status,earnedMinor,qualifiedAt,createdAt}] }`. E3: the caller's invite code (minted lazily for legacy accounts), share link, reward sizing and the people they invited.
+- `GET /me/referral` (auth) → `{ code, link, paymentsEnabled, rewardLeads:{referrer,referred}, stats:{invited,qualified,earnedMinor}, referrals:[{id,name,status,earnedMinor,qualifiedAt,createdAt}] }`. E3: the caller's invite code (minted lazily for legacy accounts), share link, reward sizing and the people they invited. While `PAYMENTS_ENABLED=false`, `rewardLeads` is `{referrer:0,referred:0}` and no reward is granted; invites are still tracked. Once payments are on, this call also settles older owed inviter rewards for a caller who is a pro.
 - `PATCH /me` (auth) `{ displayName?, phone?, timezone? }` → `{ user }`.
 - `POST /me/delete` (auth) → `204`. Soft-deletes the caller: sets `deletedAt`, anonymises the email to a unique tombstone (`deleted+<id>@deleted.prosvault`, so the real address can re-register) and blanks `displayName`/`phone`, drops the user's sessions, and refuses the access token immediately.
 - `POST /me/push-tokens` (auth) `{ token, platform(ios|android) }` → `204`. Registers the caller's Expo push token (`lib/push.ts`); upserts on the token and **reassigns it to the caller** (a shared device follows the current user), refreshing `lastSeenAt`. `400 invalid_push_token` if `token` isn't an `ExponentPushToken[...]`/`ExpoPushToken[...]`.
@@ -23,8 +23,8 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /categories` (public) → `{ categories: [{ id, slug, name, groupKey, sortOrder }] }`.
 
 ## Pros (`routes/pros.ts`)
-- `POST /pros` (auth, email-verified) `{ businessName, bio?, city, serviceAreas[], categoryIds[], payUpiVpa?|payRail?+payHandle?, baseLat?, baseLng?, serviceRadiusKm? }` → `201 { pro }` (owner view). One per user (409 `pro_profile_exists`). E3: creating a pro is the referral-qualifying event — in the same tx it credits a referred-user welcome bonus + the referrer's invite bonus (and settles any referrer bonus that was deferred until the inviter had a wallet), as `bonus` wallet entries (`lib/referral.ts`).
-- `GET /pros/me` (auth) → `{ pro }` (owner view: + payout, wallet, verification).
+- `POST /pros` (auth, email-verified) `{ businessName, bio?, city, serviceAreas[], categoryIds[], baseLat?, baseLng?, serviceRadiusKm? }` → `201 { pro }` (owner view). One per user (409 `pro_profile_exists`). E3: creating a pro is the referral-qualifying event — in the same tx it credits a referred-user welcome bonus + the referrer's invite bonus (and settles any referrer bonus that was deferred until the inviter had a wallet), as `bonus` wallet entries (`lib/referral.ts`). While `PAYMENTS_ENABLED=false` no credit is granted: the referral still becomes `qualified`, with zero rewards and both legs settled. **No payment details:** ProsVault does not collect them. Older app builds may still send `payUpiVpa`/`payRail`/`payHandle`; they are accepted, ignored and never stored (same on `PATCH /pros/me`).
+- `GET /pros/me` (auth) → `{ pro }` (owner view: + wallet, verification). `payUpiVpa`/`payRail`/`payHandle` are always `null`, kept only for older app builds.
 - `PATCH /pros/me` (auth) same fields optional (+ `status`) → `{ pro }`.
 - `POST /pros/me/kyc` (auth=pro) `{ idProofKey }` (an `/uploads/presign` purpose=kyc key the caller owns) → `{ pro }`; sets `verification='pending'`, stores the key. `400 invalid_id_proof_key`, `409 already_verified`.
 - `GET /pros?country=IN|US&category=&city=&q=&verifiedOnly=&limit=&offset=` (public) → `{ pros: [public view] }`.
@@ -39,10 +39,10 @@ Base: `https://api.prosvault.3pandalabs.com`. Auth: `Authorization: Bearer <acce
 - `GET /pros/:id/availability` (public) → `{ enabled: false }` when not bookable, else `{ enabled: true, tz, slotMinutes, priceMinor, note, country, slots: [ISO] }`. B3: open slot instants = weekly windows − busy bookings, within lead-time/horizon, in the pro's tz.
 - **Public pro view (C1 tiers)** — the pro object in `GET /pros`, `/pros/:id` (and the owner view) now includes a derived `tier` (`"top" | null`) + `responseTime: { fast, responded }`. **Top Pro** = `ratingAvg ≥ 4.8` AND `ratingCount ≥ 5` AND `respondedLeadsCount ≥ 5` AND `fastResponseCount/respondedLeadsCount ≥ 0.8`. The two counters (`pro_profiles.responded_leads_count`/`fast_response_count`) are bumped in the quote-create transaction: every quote bumps `responded`, and `fast` too if sent within `RESPONSE_SLA_HOURS` (24h) of the lead unlock. Tier is derived in `proPublicView`, not stored.
 
-## Bookings (B3, no-custody) (`routes/bookings.ts`)
+## Bookings (B3) (`routes/bookings.ts`)
 - `POST /pros/:id/book` (auth) `{ categoryId, startAt(ISO), note?, contactName, contactPhone }` → `201 { booking }`. Books a slot (status `requested`). Re-validates the slot server-side (window + lead-time/horizon in the pro's tz) and rejects overlaps. Errors: `404 pro`, `cannot_book_self`, `pro_other_country`, `409 booking_disabled`, `category_not_offered`, `slot_too_soon`/`slot_too_far`/`slot_unavailable`, `409 slot_taken`.
 - `GET /bookings/incoming` (auth=pro) → `{ bookings: [..., categoryName, customerName, contact{name,phone}] }`. The pro's bookings; customer contact revealed (they initiated it).
-- `GET /bookings/mine` (auth) → `{ bookings: [..., categoryName, businessName, payout, payment] }`. The customer's bookings; a **confirmed** one carries the pro's own no-custody `payout` (rail+handle) + a ready `payment` instruction (ProsVault never holds the money).
+- `GET /bookings/mine` (auth) → `{ bookings: [..., categoryName, businessName, payout, payment] }`. The customer's bookings. `payout` and `payment` are always `null` (kept only for older app builds): customer and pro agree on payment between themselves, and ProsVault never shows payment details.
 - `POST /bookings/:id/confirm|decline|complete` (auth=pro) → `{ booking }`. confirm/decline act on `requested`; complete on `confirmed`. `409 booking_not_actionable`; `404 pro_profile`.
 - `POST /bookings/:id/cancel` (auth) → `{ booking }`. Either party, while `requested`/`confirmed`. `404 booking` if not a party.
 

@@ -98,7 +98,7 @@ function Browse() {
         </form>
         <label className="flex items-center gap-2 text-sm text-fg-muted">
           <input type="checkbox" checked={verifiedOnly} onChange={(e) => setParam({ verifiedOnly: e.target.checked ? "1" : "" })} />
-          Verified only
+          ID verified only
         </label>
       </div>
 
@@ -128,7 +128,7 @@ function Browse() {
                     )}
                     {p.verified && (
                       <Badge tone="green">
-                        <BadgeCheck className="h-3.5 w-3.5" /> Verified
+                        <BadgeCheck className="h-3.5 w-3.5" /> ID verified
                       </Badge>
                     )}
                     <SaveProButton proId={p.id} saved={savedIds.has(p.id)} compact />

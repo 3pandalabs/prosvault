@@ -66,7 +66,7 @@ export default function Account() {
           </>
         ) : (
           <>
-            <P muted>Offer your services and get matched with local jobs.</P>
+            <P muted>Offer your services and get matched with local jobs. Individuals are welcome, no company needed.</P>
             <Button title="Become a pro" icon="hammer" variant="secondary" onPress={() => router.push("/pro/onboard")} />
           </>
         )}

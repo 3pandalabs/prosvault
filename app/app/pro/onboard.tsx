@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Button, Card, Chip, ErrorText, Field, H2, Label, Loading, P, Screen } from "../../src/components/ui";
+import { Button, Card, ErrorText, Field, H2, Label, Loading, P, Screen } from "../../src/components/ui";
 import { useAction, useLoader } from "../../src/hooks/useAsync";
 import { useAuth } from "../../src/hooks/useAuth";
 import { createPro, getCategories } from "../../src/lib/api";
-import type { Category, UsRail } from "../../src/lib/types";
-import { isValidVpa, railHandlePlaceholder, US_RAILS, US_RAIL_NAME } from "../../src/lib/validation";
+import { FREE_LINE } from "../../src/lib/labels";
+import type { Category } from "../../src/lib/types";
 import { colors } from "../../src/lib/theme";
 
 export default function Onboard() {
@@ -21,16 +21,13 @@ export default function Onboard() {
   const [city, setCity] = useState("");
   const [serviceAreas, setServiceAreas] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [payUpiVpa, setPayUpiVpa] = useState("");
-  const [payRail, setPayRail] = useState<UsRail>("venmo");
-  const [payHandle, setPayHandle] = useState("");
 
   // Already a pro — nothing to onboard.
   if (pro) {
     return (
       <Screen>
         <Card>
-          <H2>You're already a pro</H2>
+          <H2>You&apos;re already a pro</H2>
           <P muted>Manage your leads and quotes from the Work tab.</P>
           <Button title="Go to Work" onPress={() => router.replace("/(tabs)/work")} />
         </Card>
@@ -58,18 +55,9 @@ export default function Onboard() {
     });
   }
 
-  const vpaError = country === "IN" && payUpiVpa.trim() && !isValidVpa(payUpiVpa) ? "Looks like name@bank" : null;
-  const canSubmit = businessName.trim().length >= 2 && city.trim().length >= 2 && picked.size > 0 && !vpaError;
+  const canSubmit = businessName.trim().length >= 2 && city.trim().length >= 2 && picked.size > 0;
 
   async function submit() {
-    const payout =
-      country === "IN"
-        ? payUpiVpa.trim()
-          ? { payUpiVpa: payUpiVpa.trim() }
-          : {}
-        : payHandle.trim()
-          ? { payRail, payHandle: payHandle.trim() }
-          : {};
     const ok = await act.run(async () => {
       await createPro({
         businessName: businessName.trim(),
@@ -81,7 +69,6 @@ export default function Onboard() {
           .filter(Boolean),
         categoryIds: [...picked],
         photoKeys: [], // TODO: portfolio photo uploads
-        ...payout,
       });
       await refresh();
       router.replace("/(tabs)/work");
@@ -95,9 +82,15 @@ export default function Onboard() {
   return (
     <Screen>
       <H2>Set up your pro profile</H2>
-      <P muted>We'll match you with local jobs. Leads are free right now.</P>
+      <P muted>We&apos;ll match you with local jobs. {FREE_LINE}</P>
 
-      <Field label="Business / your name" value={businessName} onChangeText={setBusinessName} maxLength={120} />
+      <Field
+        label="Your name or business name"
+        value={businessName}
+        onChangeText={setBusinessName}
+        maxLength={120}
+        hint="Individuals are welcome. You don't need a company."
+      />
       <Field label="About you" value={bio} onChangeText={setBio} placeholder="Experience, what you specialise in" multiline maxLength={2000} />
       <Field label="City" value={city} onChangeText={setCity} />
       <Field
@@ -114,24 +107,14 @@ export default function Onboard() {
 
       <Card>
         <H2>How customers pay you</H2>
-        <P muted>Customers pay you directly — ProsVault never holds this money. You can add this later too.</P>
-        {country === "IN" ? (
-          <Field label="UPI ID (VPA)" value={payUpiVpa} onChangeText={(t) => setPayUpiVpa(t.replace(/\s/g, ""))} autoCapitalize="none" placeholder="name@bank" error={vpaError} />
-        ) : (
-          <>
-            <Label>Payment app</Label>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-              {US_RAILS.map((rl) => (
-                <Chip key={rl} label={US_RAIL_NAME[rl]} selected={payRail === rl} onPress={() => setPayRail(rl)} />
-              ))}
-            </View>
-            <Field label="Handle" value={payHandle} onChangeText={(t) => setPayHandle(t.trim())} autoCapitalize="none" placeholder={railHandlePlaceholder(payRail)} />
-          </>
-        )}
+        <P muted>
+          You and the customer agree how they will pay you, and they pay you directly. ProsVault is not involved in the
+          payment and does not ask for your payment details.
+        </P>
       </Card>
 
       <P muted style={{ fontSize: 12 }}>
-        TODO (later): upload a government ID in-app to earn a Verified badge (KYC). Portfolio photos too.
+        You can get an ID verified badge on the ProsVault website. That is an ID check, not a background check.
       </P>
       <ErrorText>{act.error}</ErrorText>
       <Button title="Create pro profile" onPress={submit} busy={act.busy} disabled={!canSubmit} />

@@ -49,7 +49,7 @@ brand art.
   quote, close a job, and leave a review once matched (`POST /requests/:id/review`).
 - **Browse** — `GET /pros` with country/category/city filters, pro profile + reviews
   (`GET /pros/:id`).
-- **Pro ("Work" tab)** — onboard (`POST /pros`, UPI for IN / rail+handle for US), Leads
+- **Pro ("Work" tab)** — onboard (`POST /pros`; no payment details are collected), Leads
   (`GET /leads/mine`), unlock a lead (`POST /leads/:id/unlock`, free while payments off)
   to reveal the customer's contact + call them, send a quote (`POST /requests/:id/quote`),
   pass a lead, My quotes (`GET /quotes/mine`).

@@ -7,6 +7,7 @@ import { api, errorMessage, type QuoteOnRequest, type ServiceRequest } from "@/l
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
 import { Chat } from "@/components/Chat";
+import { PayNote } from "@/components/PayNote";
 import { Alert, Badge, Button, Card, Field, Select, Spinner, Stars, Textarea } from "@/components/ui";
 
 export default function RequestDetailPage() {
@@ -102,7 +103,7 @@ export default function RequestDetailPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{q.businessName}</span>
-                    {q.proVerified && <Badge tone="green"><BadgeCheck className="h-3.5 w-3.5" /> Verified</Badge>}
+                    {q.proVerified && <Badge tone="green"><BadgeCheck className="h-3.5 w-3.5" /> ID verified</Badge>}
                     {q.status !== "sent" && <Badge tone={q.status === "accepted" ? "green" : "neutral"}>{q.status}</Badge>}
                   </div>
                   <div className="mt-1"><Stars value={q.rating.avg} count={q.rating.count} /></div>
@@ -150,6 +151,7 @@ export default function RequestDetailPage() {
       {hired && (
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-semibold">Hired {hired.businessName}</h2>
+          <PayNote className="mb-4" />
           {reviewed || r.hasReview ? (
             <Alert tone="success">Thanks for your review!</Alert>
           ) : (

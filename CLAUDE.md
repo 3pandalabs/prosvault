@@ -11,13 +11,14 @@ Hostnames, **all under one first label** (Cloudflare's per-app cert depends on i
 
 ## Layout
 
-`api/` (Fastify 5 + Drizzle + Zod + JWT, Postgres) · `web/` (Next.js 16 on Cloudflare Workers via OpenNext) · `infra/` (runbooks + design). No Expo app yet. No Temporal worker.
+`api/` (Fastify 5 + Drizzle + Zod + JWT, Postgres) · `web/` (Next.js 16 on Cloudflare Workers via OpenNext) · `app/` (Expo) · `infra/` (runbooks + design). No Temporal worker.
 
 ## Money & monetization
 
 - All money is **integer minor units** (`*_minor` bigint — paise for INR, cents for USD, both 1/100). No floats. Region resolves currency/symbol/locale from `country` via `lib/region.ts`.
-- The **service payment (customer → pro) is always no-custody**: UPI intent links (IN) or P2P deep links to the pro's own handle (US) — `lib/paymentRail.ts`. The platform never touches that money.
-- Pros are monetized by a **prepaid lead-credit wallet** (`pro_profiles.wallet_balance_minor` + append-only `wallet_entries`, moved together via `lib/wallet.ts`). This is the ONE place the platform would hold stored value, and it is **off by default**: `PAYMENTS_ENABLED=false` means unlocking a lead is free (`charge_minor = 0`) and top-ups return `PAYMENTS_DISABLED`.
+- **Customer to pro only, and free for now.** Pros can be individuals or companies. No lead fees, no cut, no guarantee, no paid background checks. A "verified" badge means an ID check, so copy must never imply a background check.
+- The **service payment (customer → pro) never involves ProsVault**: the two agree how to pay and settle directly. We do **not** collect, store or show anyone's UPI / Zelle / Venmo / Cash App / PayPal details. `pro_profiles.pay_upi_vpa|pay_rail|pay_handle` are unused leftovers (nothing reads or writes them); the API returns those keys as `null` and ignores them on input for older app builds.
+- Pros are monetized by a **prepaid lead-credit wallet** (`pro_profiles.wallet_balance_minor` + append-only `wallet_entries`, moved together via `lib/wallet.ts`). This is the ONE place the platform would hold stored value, and it is **off by default**: `PAYMENTS_ENABLED=false` means unlocking a lead is free (`charge_minor = 0`) and top-ups return `PAYMENTS_DISABLED`, referral credits are not granted, and web/mobile hide wallet features (`paymentsEnabled` on `GET /me`, `/leads/mine`, `/wallet`, `/me/referral`).
 - Turning real money on = implement a gateway behind `payments/provider.ts` (Razorpay for IN UPI, Stripe for US) + set `PAYMENTS_ENABLED=true`. Do not import a gateway SDK anywhere else.
 
 ## Invariants (don't weaken these)

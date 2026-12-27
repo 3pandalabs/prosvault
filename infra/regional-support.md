@@ -8,7 +8,6 @@ Region is a property of the **user** (`users.country` ∈ `IN|US`, set at signup
 |---|---|---|
 | currency / symbol | INR `₹` | USD `$` |
 | locale | en-IN | en-US |
-| payment rail (service payment) | UPI | US P2P (Venmo/Zelle/Cash App/PayPal) |
 | phone | `+91` `[6-9]\d{9}` | `+1` `\d{10}` |
 | default timezone | Asia/Kolkata | America/New_York |
 | default lead price | ₹30 (`3000` paise) | $3 (`300` cents) |
@@ -16,9 +15,9 @@ Region is a property of the **user** (`users.country` ∈ `IN|US`, set at signup
 
 Money is always integer minor units; the same bigint column serves both currencies. `formatMinor(minor, country)` renders it.
 
-## Service payment (customer → pro) — no custody
+## Service payment (customer → pro) — outside ProsVault
 
-`lib/paymentRail.ts`. IN pros set `pay_upi_vpa`; US pros set (`pay_rail`, `pay_handle`). `buildPayment()` produces a tappable deep link (or copy-handle text for Zelle) straight to the pro's own handle. The platform is never in the money path for the job itself.
+The customer and pro agree how to pay and settle directly, in both countries. ProsVault does not collect, store or show UPI / Zelle / Venmo / Cash App / PayPal details and is never in the money path. (The old `pay_upi_vpa`, `pay_rail`, `pay_handle` columns still exist but nothing reads or writes them.)
 
 ## Lead-credit wallet (pro → platform) — the only custodial flow
 
@@ -31,4 +30,4 @@ When it ships:
 
 ## Phone & terminology
 
-Signup accepts either national format and stores E.164. User-visible copy ("pro", "job", "quote") is the same in both markets; only currency, phone, and payment wording differ, all from the region config.
+Signup accepts either national format and stores E.164. User-visible copy ("pro", "job", "quote") is the same in both markets; only currency and phone format differ, all from the region config.
