@@ -6,7 +6,7 @@ import { useLoader } from "../../src/hooks/useAsync";
 import { useAuth } from "../../src/hooks/useAuth";
 import { myRequests } from "../../src/lib/api";
 import { budgetLabel, formatWhen, TIMING_LABEL } from "../../src/lib/format";
-import { REQUEST_STATUS } from "../../src/lib/labels";
+import { FREE_LINE, REQUEST_STATUS } from "../../src/lib/labels";
 
 export default function FindAPro() {
   const router = useRouter();
@@ -20,6 +20,8 @@ export default function FindAPro() {
         <Button title="Post a job" icon="add" style={{ flex: 1 }} onPress={() => router.push("/job/new")} />
         <Button title="Browse pros" icon="people-outline" variant="secondary" style={{ flex: 1 }} onPress={() => router.push("/browse")} />
       </View>
+
+      <P muted>{FREE_LINE}</P>
 
       <H2>My jobs</H2>
       {jobs.loading && !jobs.data ? <Loading /> : null}

@@ -29,3 +29,6 @@ export const VERIFICATION: Record<Verification, { label: string; tone: Tone }> =
   verified: { label: "Verified", tone: "good" },
   rejected: { label: "Verification rejected", tone: "bad" },
 };
+
+/** The one-line money message, same as the web (web/src/lib/terms.ts). */
+export const FREE_LINE = "Free for customers and pros. Pay your pro directly. ProsVault takes no cut.";

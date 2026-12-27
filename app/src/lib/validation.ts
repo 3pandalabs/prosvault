@@ -1,11 +1,4 @@
-import type { Country, UsRail } from "./types";
-
-// Same VPA regex as PATCH /me / POST /pros in the API.
-export const UPI_VPA_RE = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
-
-export function isValidVpa(v: string): boolean {
-  return UPI_VPA_RE.test(v.trim());
-}
+import type { Country } from "./types";
 
 export function isValidEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -39,24 +32,4 @@ export function splitPhone(phone: string): { country: Country; national: string 
   if (p.startsWith("+91")) return { country: "IN", national: p.slice(3) };
   if (p.startsWith("+1")) return { country: "US", national: p.slice(2) };
   return { country: "IN", national: p.replace(/^\+/, "") };
-}
-
-export const US_RAILS: UsRail[] = ["venmo", "zelle", "cashapp", "paypal"];
-
-export const US_RAIL_NAME: Record<UsRail, string> = {
-  venmo: "Venmo",
-  zelle: "Zelle",
-  cashapp: "Cash App",
-  paypal: "PayPal",
-};
-
-export function railHandlePlaceholder(rail: UsRail): string {
-  switch (rail) {
-    case "zelle":
-      return "email or phone";
-    case "cashapp":
-      return "$cashtag";
-    default:
-      return "@handle";
-  }
 }

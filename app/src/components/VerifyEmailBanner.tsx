@@ -38,7 +38,7 @@ export function VerifyEmailBanner() {
           <Text style={{ color: colors.accent, fontWeight: "700" }}>{sent ? "Link sent ✓" : "Resend link"}</Text>
         </Pressable>
         <Pressable onPress={() => void refresh()}>
-          <Text style={{ color: colors.accent, fontWeight: "700" }}>I've confirmed it</Text>
+          <Text style={{ color: colors.accent, fontWeight: "700" }}>I&apos;ve confirmed it</Text>
         </Pressable>
       </View>
     </View>
