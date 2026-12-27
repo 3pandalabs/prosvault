@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { categories, leads, serviceRequests } from "../db/schema.js";
 import { env } from "../env.js";
+import { blockedEitherWay, notBlocked } from "../lib/blocks.js";
 import { conflict, notFound } from "../lib/errors.js";
 import { leadPriceMinor } from "../lib/leadPricing.js";
 import { proByUser } from "../lib/pros.js";
@@ -23,7 +24,7 @@ export async function leadRoutes(fastify: FastifyInstance) {
     async (req) => {
       const pro = await proByUser(req.userId!);
       if (!pro) throw notFound("pro_profile");
-      const conds = [eq(leads.proId, pro.id)];
+      const conds = [eq(leads.proId, pro.id), notBlocked(serviceRequests.customerId, req.userId!)];
       if (req.query.status) conds.push(eq(leads.status, req.query.status));
       const rows = await db
         .select({
@@ -70,6 +71,8 @@ export async function leadRoutes(fastify: FastifyInstance) {
         .for("update")
         .limit(1);
       if (!row) throw notFound("lead");
+      // Hidden from GET /leads/mine too; a 404 keeps the block itself private.
+      if (await blockedEitherWay(req.userId!, row.r.customerId, tx)) throw notFound("lead");
       if (row.lead.status === "unlocked") return row; // idempotent
       if (row.lead.status !== "available") throw conflict("lead_not_available");
       if (row.r.status !== "open") throw conflict("request_not_open");

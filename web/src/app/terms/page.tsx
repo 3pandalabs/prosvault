@@ -79,6 +79,13 @@ export default function TermsPage() {
             Reviews should be honest and based on real experiences. You keep ownership of content you post but grant us a
             licence to display it on the platform. We may remove content that breaches these terms.
           </p>
+          <p>
+            You must be 18 or older to have an account. The{" "}
+            <Link href="/community-rules" className="font-medium text-accent hover:underline">
+              Community rules
+            </Link>{" "}
+            are part of these terms: they say what isn&apos;t allowed, how to report or block someone, and what we do about it.
+          </p>
         </section>
 
         <section className="space-y-3">
@@ -112,7 +119,6 @@ export default function TermsPage() {
           <p>
             These terms are governed by the laws applicable to where the service is provided: for users in India, the
             laws of India; for users in the United States, the laws of the State in which 3PandaLabs LLC is registered.
-            The specific governing-law and dispute-resolution clauses are subject to legal review before launch.
           </p>
         </section>
 

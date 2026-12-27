@@ -310,6 +310,11 @@ const MESSAGE_COPY: Record<string, string> = {
   invalid_id_proof_key: "Couldn't attach that file. Please upload your ID again.",
   already_verified: "Your account is already verified.",
   cannot_message_self: "You can't message yourself.",
+  user_unavailable: "You can't contact this person.",
+  pro_unavailable: "This pro isn't available right now.",
+  account_suspended: "This account is suspended. Email 3pandas@3pandalabs.com if you think that's a mistake.",
+  cannot_report_self: "You can't report your own content.",
+  cannot_block_self: "You can't block yourself.",
   not_entitled: "You don't have access to that file.",
 };
 
@@ -325,7 +330,7 @@ export interface ReferralInfo {
 // --- typed endpoints -------------------------------------------------------
 export const api = {
   // auth
-  signup: (b: { email: string; password: string; displayName: string; phone: string; country: Country; turnstileToken?: string; referralCode?: string }) =>
+  signup: (b: { email: string; password: string; displayName: string; phone: string; country: Country; turnstileToken?: string; referralCode?: string; acceptedTerms?: true }) =>
     request<AuthResponse>("/auth/signup", { body: b, auth: false }),
   login: (b: { email: string; password: string }) => request<AuthResponse>("/auth/login", { body: b, auth: false }),
   logout: (refreshToken: string) => request<void>("/auth/logout", { body: { refreshToken } }),
@@ -346,7 +351,8 @@ export const api = {
   myPro: () => request<{ pro: ProOwn }>("/pros/me"),
   updatePro: (b: Record<string, unknown>) => request<{ pro: ProOwn }>("/pros/me", { method: "PATCH", body: b }),
   browsePros: (q: Record<string, string | number | boolean | undefined>) =>
-    request<{ pros: Pro[] }>(`/pros?${qs(q)}`, { auth: false }),
+    // Sends the token when there is one: the API then leaves out blocked pros.
+    request<{ pros: Pro[] }>(`/pros?${qs(q)}`),
   getPro: (id: string) => request<{ pro: Pro; reviews: Review[] }>(`/pros/${id}`, { auth: false }),
   savePro: (id: string) => request<{ saved: boolean }>(`/pros/${id}/save`, { method: "POST" }),
   savedPros: () => request<{ pros: Pro[] }>("/me/saved-pros"),
@@ -416,7 +422,7 @@ export const api = {
     request<{ conversation: ConversationSummary }>(`/requests/${requestId}/conversation`, { body: proId ? { proId } : {} }),
   conversations: () => request<{ conversations: ConversationSummary[] }>("/conversations"),
   conversationMessages: (id: string, after?: number) =>
-    request<{ messages: ChatMessage[]; myLastReadSeq: number }>(`/conversations/${id}/messages${after !== undefined ? `?after=${after}` : ""}`),
+    request<{ messages: ChatMessage[]; myLastReadSeq: number; blocked?: boolean; blockId?: string | null }>(`/conversations/${id}/messages${after !== undefined ? `?after=${after}` : ""}`),
   sendMessage: (id: string, body: string) => request<{ message: ChatMessage }>(`/conversations/${id}/messages`, { body: { body } }),
   markConversationRead: (id: string, seq: number) => request<{ ok: boolean; lastReadSeq: number }>(`/conversations/${id}/read`, { body: { seq } }),
 

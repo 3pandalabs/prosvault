@@ -8,6 +8,7 @@ import { CalendarClock, Phone } from "lucide-react";
 import { api, type CustomerBooking, errorMessage, type ProBooking } from "@/lib/api";
 import { formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
+import { SafetyActions } from "@/components/SafetyActions";
 import { PayNote } from "@/components/PayNote";
 import { Alert, Badge, Button, Card, Spinner } from "@/components/ui";
 
@@ -119,6 +120,9 @@ export default function BookingsPage() {
                         <Button size="sm" variant="ghost" loading={busyId === b.id} onClick={() => act(b.id, "cancel")}>Cancel</Button>
                       </>
                     )}
+                    <span className="ml-auto self-center">
+                      <SafetyActions report={{ targetType: "booking", targetId: b.id }} block={{ bookingId: b.id }} onBlocked={load} />
+                    </span>
                   </div>
                 </Card>
               ))}

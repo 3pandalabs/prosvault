@@ -1,0 +1,15 @@
+{
+  "name": "prosvault-play-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "graphics": "node build-graphics.mjs",
+    "screenshots": "node capture-screenshots.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-socket": "0.3.5",
+    "playwright-core": "^1.49.0",
+    "sharp": "^0.34.0"
+  }
+}

@@ -7,6 +7,7 @@ import { api, errorMessage, type QuoteOnRequest, type ServiceRequest } from "@/l
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
 import { Chat } from "@/components/Chat";
+import { SafetyActions } from "@/components/SafetyActions";
 import { PayNote } from "@/components/PayNote";
 import { Alert, Badge, Button, Card, Field, Select, Spinner, Stars, Textarea } from "@/components/ui";
 
@@ -141,6 +142,9 @@ export default function RequestDetailPage() {
                 <Button size="sm" variant="ghost" onClick={() => setChatWith({ proId: q.proId, name: q.businessName })}>
                   <MessageCircle className="h-4 w-4" /> Message
                 </Button>
+                <span className="ml-auto self-center">
+                  <SafetyActions report={{ targetType: "pro", targetId: q.proId }} block={{ proId: q.proId }} onBlocked={load} />
+                </span>
               </div>
             </Card>
           ))}

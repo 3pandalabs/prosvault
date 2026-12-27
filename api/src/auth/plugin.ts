@@ -29,12 +29,18 @@ export const authPlugin = fp(async (fastify) => {
   });
 });
 
-// Accounts deleted by this process. Their sessions are gone (refresh fails), but
-// an access token stays valid for up to 15 min; this refuses it at once.
+// Accounts deleted or suspended by this process. Their sessions are gone (refresh
+// fails), but an access token stays valid for up to 15 min; this refuses it at once.
 const deletedUserIds = new Set<string>();
+const suspendedUserIds = new Set<string>();
 
 export function markUserDeleted(userId: string): void {
   deletedUserIds.add(userId);
+}
+
+export function markUserSuspended(userId: string, suspended: boolean): void {
+  if (suspended) suspendedUserIds.add(userId);
+  else suspendedUserIds.delete(userId);
 }
 
 export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
@@ -43,5 +49,8 @@ export async function requireAuth(req: FastifyRequest, reply: FastifyReply) {
   }
   if (deletedUserIds.has(req.userId)) {
     return reply.code(401).send({ error: "account_deleted" });
+  }
+  if (suspendedUserIds.has(req.userId)) {
+    return reply.code(401).send({ error: "account_suspended" });
   }
 }

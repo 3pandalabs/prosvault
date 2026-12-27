@@ -28,6 +28,8 @@ Hostnames, **all under one first label** (Cloudflare's per-app cert depends on i
 - One job request fans out to at most `MAX_LEADS_PER_REQUEST` pros (`lib/matching.ts`). A **direct-contact** request (`POST /requests` with `targetProId`, B1) creates its own new request with a single targeted lead — it bypasses the matcher but stays within this cap (one lead).
 - At most one live quote per (request, pro) (`quotes_one_active` partial unique index).
 - 404 (not 403) for anything outside the caller's ownership (someone else's request/lead/quote).
+- A **block** (`user_blocks`, `lib/blocks.ts`) works both ways and is enforced in the API: any new way for two users to reach each other must check it. Every new kind of user content needs a report target (`routes/reports.ts`).
+- Account deletion erases what `lib/closeAccount.ts` says. A new column or file holding personal data must be added there, and to `/delete-account` and `android/PLAY_LISTING.md` (data safety).
 
 ## Conventions copied from the org checklist
 

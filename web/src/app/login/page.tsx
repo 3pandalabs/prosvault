@@ -51,6 +51,10 @@ function LoginForm() {
           <Button type="submit" loading={busy} className="w-full">
             Log in
           </Button>
+          <p className="mt-3 text-xs text-fg-muted">
+            By logging in you agree to the <Link href="/terms" className="underline">Terms</Link> and{" "}
+            <Link href="/community-rules" className="underline">Community rules</Link>.
+          </p>
         </form>
       </Card>
       <div className="mt-4 flex justify-between text-sm text-fg-muted">

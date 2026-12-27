@@ -22,7 +22,7 @@ with admin stats, US payments (Stripe **test** mode), and transactional notifica
 - [ ] **Enable Turnstile** — wired but off; create a managed widget for `prosvault.3pandalabs.com` (+localhost), set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (web) + `TURNSTILE_SECRET` (API).
 - [ ] **Email deliverability** — confirm SPF/DKIM for `3pandalabs.com` / the Gmail sender before heavy sending.
 - [ ] **Error/crash monitoring** — Sentry or a Loki alert (nothing alerts on prod errors today).
-- [ ] **Reports / moderation UI** in the admin console (the `reports` table + API exist; no reviewer surface yet).
+- [x] **Reports / moderation**: report and block in the app, queue at `/admin/reports` (remove content, suspend, lift).
 
 ## Product polish
 - [ ] Pro-side: saved-search **lead alerts**, **availability** toggle, portfolio polish.

@@ -4,10 +4,12 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { markUserDeleted, requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { proProfiles, pushTokens, sessions, users } from "../db/schema.js";
+import { proProfiles, pushTokens, users } from "../db/schema.js";
+import { deleteAccountData } from "../lib/closeAccount.js";
 import { env } from "../env.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { isExpoPushToken } from "../lib/push.js";
+import { deleteUserUploads } from "../lib/r2.js";
 import { userView } from "../lib/users.js";
 import { phoneSchema } from "./auth.js";
 
@@ -47,24 +49,14 @@ export async function userRoutes(fastify: FastifyInstance) {
     },
   );
 
-  // Soft-delete the caller's account. We keep the row (reviews etc. reference it)
-  // but anonymise it: the email becomes a unique tombstone so the real address
-  // can register again, and name/phone are blanked to generic values. Sessions
-  // are dropped and the access token is refused immediately via markUserDeleted.
+  // Delete the caller's account (lib/closeAccount.ts says what goes and what stays).
+  // The access token is refused immediately; uploaded files go last, fail-soft.
   app.post("/me/delete", { preHandler: requireAuth }, async (req, reply) => {
     const me = req.userId!;
-    await db
-      .update(users)
-      .set({
-        deletedAt: new Date(),
-        email: `deleted+${me}@deleted.prosvault`,
-        displayName: "Deleted user",
-        phone: "",
-      })
-      .where(eq(users.id, me));
-    await db.delete(sessions).where(eq(sessions.userId, me));
+    await deleteAccountData(me);
     markUserDeleted(me);
     req.log.info({ userId: me }, "account deleted");
+    void deleteUserUploads(me).catch((err) => req.log.error({ err, userId: me }, "deleting uploads of a deleted account failed"));
     return reply.code(204).send();
   });
 

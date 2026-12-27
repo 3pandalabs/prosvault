@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { categories, leads, proCategories, proProfiles, quotes, reviews, serviceRequests, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
+import { blockedEitherWay, notBlocked } from "../lib/blocks.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { autoQuoteForNewLeads } from "../lib/autoQuote.js";
 import { matchProsForRequest } from "../lib/matching.js";
@@ -76,7 +77,8 @@ export async function requestRoutes(fastify: FastifyInstance) {
           .limit(1);
         if (!tp) throw notFound("pro");
         if (tp.userId === req.userId) throw invalid("cannot_contact_self");
-        if (tp.status !== "active") throw invalid("pro_unavailable");
+        // Same answer for paused and blocked: never tell someone they were blocked.
+        if (tp.status !== "active" || (await blockedEitherWay(req.userId!, tp.userId))) throw invalid("pro_unavailable");
         if (tp.country !== u.country) throw invalid("pro_other_country");
         const [offers] = await db
           .select({ categoryId: proCategories.categoryId })
@@ -157,7 +159,7 @@ export async function requestRoutes(fastify: FastifyInstance) {
     const rows = await db
       .select({ r: serviceRequests, quoteCount: sql<number>`count(${quotes.id})` })
       .from(serviceRequests)
-      .leftJoin(quotes, and(eq(quotes.requestId, serviceRequests.id), sql`${quotes.status} in ('sent','accepted')`))
+      .leftJoin(quotes, and(eq(quotes.requestId, serviceRequests.id), or(eq(quotes.status, "accepted"), and(eq(quotes.status, "sent"), notBlocked(sql`(select pp.user_id from pro_profiles pp where pp.id = ${quotes.proId})`, req.userId!)))))
       .where(eq(serviceRequests.customerId, req.userId!))
       .groupBy(serviceRequests.id)
       .orderBy(desc(serviceRequests.createdAt))
@@ -192,7 +194,8 @@ export async function requestRoutes(fastify: FastifyInstance) {
       })
       .from(quotes)
       .innerJoin(proProfiles, eq(proProfiles.id, quotes.proId))
-      .where(eq(quotes.requestId, r.id))
+      // Quotes from a blocked pro disappear, except the one already hired.
+      .where(and(eq(quotes.requestId, r.id), or(eq(quotes.status, "accepted"), notBlocked(proProfiles.userId, r.customerId))))
       .orderBy(desc(quotes.createdAt));
     return {
       request: { ...requestView(r), leadCount: Number(leadCount), hasReview: Number(reviewCount) > 0 },

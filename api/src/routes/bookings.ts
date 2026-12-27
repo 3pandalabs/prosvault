@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { bookings, categories, proAvailability, proBookingSettings, proCategories, proProfiles, users } from "../db/schema.js";
 import { validateSlot, type Window } from "../lib/booking.js";
+import { blockedEitherWay } from "../lib/blocks.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { notifyBookingDecision, notifyNewBooking } from "../lib/notify.js";
 import { proByUser } from "../lib/pros.js";
@@ -73,6 +74,7 @@ export async function bookingRoutes(fastify: FastifyInstance) {
         .limit(1);
       if (!row || row.pro.status !== "active") throw notFound("pro");
       if (row.pro.userId === req.userId) throw invalid("cannot_book_self");
+      if (await blockedEitherWay(req.userId!, row.pro.userId)) throw conflict("booking_disabled");
 
       const [me] = await db.select({ country: users.country }).from(users).where(eq(users.id, req.userId!)).limit(1);
       if (!me) throw notFound("account");
@@ -206,6 +208,14 @@ export async function bookingRoutes(fastify: FastifyInstance) {
     app.post(`/bookings/:id/${action}`, { preHandler: requireAuth, schema: { params: z.object({ id: UUID }) } }, async (req) => {
       const pro = await proByUser(req.userId!);
       if (!pro) throw notFound("pro_profile");
+      if (action === "confirm") {
+        const [target] = await db
+          .select({ customerId: bookings.customerId })
+          .from(bookings)
+          .where(and(eq(bookings.id, req.params.id), eq(bookings.proId, pro.id)))
+          .limit(1);
+        if (target && (await blockedEitherWay(req.userId!, target.customerId))) throw conflict("user_unavailable");
+      }
       const from = action === "complete" ? "confirmed" : "requested";
       const to = action === "confirm" ? "confirmed" : action === "decline" ? "declined" : "completed";
       const [b] = await db

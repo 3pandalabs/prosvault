@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { leads, proProfiles, quotes, serviceRequests } from "../db/schema.js";
+import { blockedEitherWay } from "../lib/blocks.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { notifyNewQuote, notifyQuoteAccepted } from "../lib/notify.js";
 import { chargeLeadOnResponse } from "../lib/leadCharge.js";
@@ -65,6 +66,7 @@ export async function quoteRoutes(fastify: FastifyInstance) {
         .where(and(eq(leads.requestId, r.id), eq(leads.proId, pro.id)))
         .limit(1);
       if (!lead || lead.status !== "unlocked") throw conflict("unlock_lead_first");
+      if (await blockedEitherWay(req.userId!, r.customerId)) throw conflict("user_unavailable");
 
       // C1 response-time: a quote on this lead counts toward the pro's response
       // record; "fast" if sent within the SLA window after unlock. (A withdraw +
@@ -146,14 +148,16 @@ export async function quoteRoutes(fastify: FastifyInstance) {
   app.post("/quotes/:id/accept", { preHandler: requireAuth, schema: { params: z.object({ id: UUID }) } }, async (req) => {
     const result = await db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ q: quotes, r: serviceRequests })
+        .select({ q: quotes, r: serviceRequests, proUserId: proProfiles.userId })
         .from(quotes)
         .innerJoin(serviceRequests, eq(serviceRequests.id, quotes.requestId))
+        .innerJoin(proProfiles, eq(proProfiles.id, quotes.proId))
         .where(eq(quotes.id, req.params.id))
         .for("update")
         .limit(1);
       if (!row || row.r.customerId !== req.userId) throw notFound("quote");
       if (row.q.status !== "sent") throw conflict("quote_not_acceptable");
+      if (await blockedEitherWay(req.userId!, row.proUserId, tx)) throw conflict("user_unavailable");
       if (row.r.status !== "open" && row.r.status !== "matched") throw conflict("request_closed");
 
       const [q] = await tx

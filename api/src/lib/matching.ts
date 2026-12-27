@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/index.js";
 import { proCategories, proProfiles } from "../db/schema.js";
+import { notBlocked } from "./blocks.js";
 
 // Match active pros to a freshly-posted request: same country, offering the
 // request's category, and serving its location (same city, or the request's
@@ -24,6 +25,7 @@ export async function matchProsForRequest(
         eq(proProfiles.status, "active"),
         eq(proCategories.categoryId, req.categoryId),
         sql`${proProfiles.userId} <> ${req.customerId}`,
+        notBlocked(proProfiles.userId, req.customerId),
         // Location: same city, OR the request's area is one of the pro's service
         // areas, OR (B4) the request falls within the pro's base-point radius.
         // The radius branch is inert unless both the request and the pro carry
