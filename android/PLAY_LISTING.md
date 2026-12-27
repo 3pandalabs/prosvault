@@ -29,9 +29,9 @@ Items marked **[OWNER]** need a decision or a check by the owner.
 ## Signing
 - The upload key is kept outside git, in private storage.
   - SHA-256 `8D:8A:33:CC:14:8C:02:C0:7E:47:1B:FD:0E:09:A9:69:19:0B:3A:49:DE:AD:E5:B5:68:5C:82:A1:57:E0:8C:07`
-- `web/src/app/.well-known/assetlinks.json/route.ts` has the upload key only. After the app exists in Play Console, add
-  **every** Play App Signing SHA-256 ("Copy all certificate fingerprints") and deploy the web app. Until then, installs
-  from Play show a browser address bar.
+- `web/src/app/.well-known/assetlinks.json/route.ts` has the upload key and the three Play App Signing keys (added
+  2026-12-26). If a signing key changes in Play Console, add the new SHA-256 and deploy the web app, or installs from
+  Play show a browser address bar.
 - Check: https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://prosvault.3pandalabs.com&relation=delegate_permission/common.handle_all_urls
 
 ## Build
