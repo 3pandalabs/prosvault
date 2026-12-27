@@ -64,6 +64,11 @@ export const users = pgTable(
     deletedAt: ts("deleted_at"),
     // Null until the signup address is confirmed.
     emailVerifiedAt: ts("email_verified_at"),
+    // Set by an admin acting on a report. Blocks sign-in until cleared.
+    suspendedAt: ts("suspended_at"),
+    // When the user ticked "18 or older, and I agree to the Terms and Community rules"
+    // at sign-up. Null for accounts made before the checkbox existed.
+    termsAcceptedAt: ts("terms_accepted_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("users_phone").on(t.phone), check("users_country", sql`${t.country} in ('IN','US')`)],
@@ -723,6 +728,8 @@ export const reviews = pgTable(
     comment: text("comment"),
     // Optional pro reply (one, editable).
     proReply: text("pro_reply"),
+    // Removed by an admin acting on a report: not shown and not counted in the rating.
+    hiddenAt: ts("hidden_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -733,10 +740,37 @@ export const reviews = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// User blocks. A block in EITHER direction stops new contact between the two:
+// chat, job matching, direct requests, quotes and bookings (lib/blocks.ts).
+// ---------------------------------------------------------------------------
+
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: uuid("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // What the blocker already saw them as (business name, or the job title for a
+    // still-locked lead), so the list never reveals a name they hadn't been given.
+    label: text("label").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("user_blocks_pair").on(t.blockerId, t.blockedId),
+    index("user_blocks_blocked").on(t.blockedId),
+    check("user_blocks_not_self", sql`${t.blockerId} <> ${t.blockedId}`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Reports (lightweight moderation queue): report a pro, request or message
 // ---------------------------------------------------------------------------
 
-export const REPORT_TARGETS = ["pro", "request", "message"] as const;
+export const REPORT_TARGETS = ["pro", "request", "message", "review", "booking"] as const;
 export const REPORT_REASONS = ["spam", "scam", "harassment", "inappropriate", "off_platform", "other"] as const;
 export const REPORT_STATUSES = ["open", "reviewed", "dismissed"] as const;
 
@@ -749,6 +783,10 @@ export const reports = pgTable(
       .references(() => users.id),
     targetType: text("target_type", { enum: REPORT_TARGETS }).notNull(),
     targetId: uuid("target_id").notNull(),
+    // Whose content it is, and the text as it was when reported (it may be edited or
+    // deleted later). Null only on rows older than these columns.
+    reportedUserId: uuid("reported_user_id").references(() => users.id),
+    contentSnapshot: text("content_snapshot"),
     reason: text("reason", { enum: REPORT_REASONS }).notNull(),
     details: text("details"),
     status: text("status", { enum: REPORT_STATUSES }).notNull().default("open"),
@@ -760,7 +798,7 @@ export const reports = pgTable(
   (t) => [
     index("reports_status").on(t.status, t.createdAt),
     uniqueIndex("reports_one_open").on(t.reporterId, t.targetType, t.targetId).where(sql`status = 'open'`),
-    check("reports_target", sql`${t.targetType} in ('pro','request','message')`),
+    check("reports_target", sql`${t.targetType} in ('pro','request','message','review','booking')`),
     check("reports_reason", sql`${t.reason} in ('spam','scam','harassment','inappropriate','off_platform','other')`),
     check("reports_status_valid", sql`${t.status} in ('open','reviewed','dismissed')`),
   ],

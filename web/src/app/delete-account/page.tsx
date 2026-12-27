@@ -41,7 +41,7 @@ export default function DeleteAccountPage() {
           <p className="text-sm text-fg-muted">Loading…</p>
         ) : !me ? (
           <div className="space-y-4">
-            <p className="text-sm text-fg-muted">You need to be logged in to delete your account.</p>
+            <p className="text-sm text-fg-muted">Log in, then tap &ldquo;Delete my account&rdquo; and confirm. It happens straight away.</p>
             <Link href="/login?next=/delete-account">
               <Button className="w-full">Log in</Button>
             </Link>
@@ -51,9 +51,7 @@ export default function DeleteAccountPage() {
             {err && <Alert>{err}</Alert>}
             <p className="text-sm text-fg-muted">
               This permanently closes the account for <span className="font-medium text-fg">{me.user.email}</span>.
-              Your profile is removed and your contact details are anonymised. Any job requests, quotes and reviews you
-              left may stay on the platform in anonymised form. This can&apos;t be undone — you&apos;ll need to sign up
-              again if you change your mind.
+              This can&apos;t be undone. You&apos;ll need to sign up again if you change your mind.
             </p>
             {!confirming ? (
               <Button variant="danger" className="w-full" onClick={() => setConfirming(true)}>
@@ -75,6 +73,29 @@ export default function DeleteAccountPage() {
           </div>
         )}
       </Card>
+      <div className="mt-6 space-y-3 text-sm text-fg-muted">
+        <p>
+          This page is for <strong className="text-fg">ProsVault by 3PandaLabs</strong>, on the web and in the Android app. In the app,
+          go to Profile → Delete account.
+        </p>
+        <p>
+          <strong className="text-fg">What we delete:</strong>{" "}your name, email, phone number and password, your pro profile, your
+          photos and ID document, the text of your jobs, quotes and messages, your bookings&apos; contact details, saved pros and
+          blocks. Open jobs, quotes and bookings are cancelled.
+        </p>
+        <p>
+          <strong className="text-fg">What we keep, without your name:</strong>{" "}reviews you wrote and quote prices. If someone
+          reported you or you reported someone, we keep that report and the reported text to prevent fraud and abuse. Copies in our
+          backups stay until those backups expire.
+        </p>
+        <p>
+          Can&apos;t log in? Email{" "}
+          <a href="mailto:3pandas@3pandalabs.com?subject=Delete%20my%20ProsVault%20account" className="underline">
+            3pandas@3pandalabs.com
+          </a>{" "}
+          from your account&apos;s address and ask us to delete it.
+        </p>
+      </div>
     </main>
   );
 }

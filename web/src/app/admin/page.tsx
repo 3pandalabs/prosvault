@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ShieldCheck, Lock, Users, Briefcase, Inbox, FileText, Star } from "lucide-react";
 import { useAuth } from "@/lib/session";
 import { adminKyc, adminStats, type AdminStats, type KycVerification } from "@/lib/adminApi";
+import { adminReports } from "@/lib/safetyApi";
 import { formatMinor } from "@/lib/format";
 import { Badge, Button, Card, Spinner } from "@/components/ui";
 
@@ -75,6 +76,7 @@ export default function AdminHomePage() {
   const [counts, setCounts] = useState<Partial<Record<KycVerification, number>> | null>(null);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [statsError, setStatsError] = useState(false);
+  const [openReports, setOpenReports] = useState<number | null>(null);
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login?next=/admin");
@@ -93,6 +95,9 @@ export default function AdminHomePage() {
     adminStats()
       .then((s) => live && setStats(s))
       .catch(() => live && setStatsError(true));
+    adminReports("open")
+      .then((r) => live && setOpenReports(r.reports.length))
+      .catch(() => {});
     return () => {
       live = false;
     };
@@ -151,6 +156,20 @@ export default function AdminHomePage() {
               </Badge>
             </Link>
           ))}
+        </div>
+      </Card>
+
+      <Card className="mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Reports</h2>
+            <p className="text-sm text-fg-muted">
+              {openReports === null ? "Content and people reported by users." : `${openReports} open. Content and people reported by users.`}
+            </p>
+          </div>
+          <Link href="/admin/reports">
+            <Button>Open reports</Button>
+          </Link>
         </div>
       </Card>
 

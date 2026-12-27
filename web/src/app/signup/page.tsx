@@ -19,6 +19,7 @@ export default function SignupPage() {
   const [phone, setPhone] = useState("");
   const [token, setToken] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -35,6 +36,7 @@ export default function SignupPage() {
     if (country === "IN" && !/^[6-9]\d{9}$/.test(digits)) return setErr("Enter a valid 10-digit Indian mobile number.");
     if (country === "US" && !/^\d{10}$/.test(digits)) return setErr("Enter a valid 10-digit US phone number.");
     if (password.length < 10) return setErr("Password must be at least 10 characters.");
+    if (!agreed) return setErr("Tick the box to confirm your age and agree to the terms.");
     setBusy(true);
     try {
       const r = await api.signup({
@@ -43,6 +45,7 @@ export default function SignupPage() {
         password,
         country,
         phone: `${dialCode(country)}${digits}`,
+        acceptedTerms: true,
         turnstileToken: token || undefined,
         referralCode: referralCode.trim() || undefined,
       });
@@ -90,6 +93,15 @@ export default function SignupPage() {
           <Field label="Invite code" htmlFor="ref" hint="Optional. Use it if someone invited you.">
             <Input id="ref" value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} maxLength={32} placeholder="e.g. ABCD2345" />
           </Field>
+          <label className="mb-4 flex items-start gap-2 text-sm text-fg-muted">
+            <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+            <span>
+              I am 18 or older, and I agree to the{" "}
+              <Link href="/terms" className="underline">Terms</Link>, the{" "}
+              <Link href="/community-rules" className="underline">Community rules</Link> and the{" "}
+              <Link href="/privacy" className="underline">Privacy Policy</Link>.
+            </span>
+          </label>
           {turnstileEnabled && <Turnstile action="signup" onToken={setToken} />}
           <Button type="submit" loading={busy} className="mt-2 w-full">
             Create account

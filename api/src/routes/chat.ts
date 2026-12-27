@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import type { Tx } from "../db/index.js";
 import { conversations, leads, messages, proProfiles, serviceRequests, users } from "../db/schema.js";
+import { blockedEitherWay, blockState } from "../lib/blocks.js";
 import { conflict, notFound } from "../lib/errors.js";
 import { messageSnippet, notifyNewMessage } from "../lib/notify.js";
 import { chargeLeadOnResponse } from "../lib/leadCharge.js";
@@ -82,6 +83,17 @@ export async function chatRoutes(fastify: FastifyInstance) {
         .where(and(eq(leads.requestId, r.id), eq(leads.proId, pro.id)))
         .limit(1);
       if (!lead || lead.status !== "unlocked") throw conflict("unlock_lead_first");
+
+      // A blocked pair can still open (and report from) a thread they already have,
+      // but can't start a new one.
+      if (await blockedEitherWay(r.customerId, pro.userId)) {
+        const [existing] = await db
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(and(eq(conversations.requestId, r.id), eq(conversations.proId, pro.id)))
+          .limit(1);
+        if (!existing) throw conflict("user_unavailable");
+      }
 
       const conversation = await db.transaction(async (tx) => {
         await tx
@@ -167,6 +179,7 @@ export async function chatRoutes(fastify: FastifyInstance) {
           createdAt: m.createdAt.toISOString(),
         })),
         myLastReadSeq: lastReadSeq(conversation, role),
+        ...(await blockState(req.userId!, role === "customer" ? conversation.proUserId : conversation.customerId)),
       };
     },
   );
@@ -179,6 +192,7 @@ export async function chatRoutes(fastify: FastifyInstance) {
     async (req, reply) => {
       const result = await db.transaction(async (tx) => {
         const { conversation, role } = await conversationFor(tx, req.params.id, req.userId!, true);
+        if (await blockedEitherWay(conversation.customerId, conversation.proUserId, tx)) throw conflict("user_unavailable");
         const [m] = await tx
           .insert(messages)
           .values({ conversationId: conversation.id, senderId: req.userId!, body: req.body.body })

@@ -8,6 +8,7 @@ import { api, errorMessage, type Lead, type MyLeads } from "@/lib/api";
 import { budgetLabel, formatMinor } from "@/lib/format";
 import { useAuth } from "@/lib/session";
 import { Chat } from "@/components/Chat";
+import { SafetyActions } from "@/components/SafetyActions";
 import { Alert, Badge, Button, Card, Field, Input, Spinner, Textarea } from "@/components/ui";
 
 export default function LeadsPage() {
@@ -253,6 +254,9 @@ function LeadCard({ lead, paymentsEnabled, onChange }: { lead: Lead; paymentsEna
           )}
         </div>
       )}
+      <div className="mt-3 border-t border-line pt-3">
+        <SafetyActions report={{ targetType: "request", targetId: r.id }} block={{ requestId: r.id }} onBlocked={onChange} />
+      </div>
       {chatOpen && (
         <Chat requestId={r.id} title={contact?.name ?? "Customer"} onClose={() => setChatOpen(false)} />
       )}

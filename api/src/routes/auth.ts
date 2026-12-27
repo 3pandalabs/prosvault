@@ -77,6 +77,9 @@ export async function authRoutes(fastify: FastifyInstance) {
           turnstileToken: z.string().max(2048).optional(),
           // E3: invite code the signup came through (?ref=CODE). Best-effort.
           referralCode: z.string().trim().max(32).optional(),
+          // The "18 or older, and I agree to the Terms and Community rules" checkbox.
+          // Recorded, not required, so clients without the checkbox keep working.
+          acceptedTerms: z.literal(true).optional(),
         }),
       },
     },
@@ -93,6 +96,7 @@ export async function authRoutes(fastify: FastifyInstance) {
           displayName: b.displayName,
           phone: b.phone,
           country: b.country,
+          termsAcceptedAt: b.acceptedTerms ? new Date() : null,
         })
         .onConflictDoNothing({ target: users.email })
         .returning();
@@ -132,6 +136,8 @@ export async function authRoutes(fastify: FastifyInstance) {
       if (!(await verifySecret(req.body.password, user.passwordHash))) {
         return reply.code(401).send({ error: "invalid_credentials" });
       }
+      // Only after the password check, so it reveals nothing to a stranger.
+      if (user.suspendedAt) return reply.code(403).send({ error: "account_suspended", code: "FORBIDDEN" });
       // ADMIN_EMAILS bootstrap: a designated email auto-promotes to platform admin
       // on login (one update, only when not already admin) so the admin surface can
       // be granted via env with no DB surgery. emailKey is already lowercased.
@@ -154,7 +160,7 @@ export async function authRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ error: "invalid_refresh_token" });
       }
       const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
-      if (!user || user.deletedAt) return reply.code(401).send({ error: "invalid_refresh_token" });
+      if (!user || user.deletedAt || user.suspendedAt) return reply.code(401).send({ error: "invalid_refresh_token" });
       // Rotate: a stolen refresh token works at most once.
       const deleted = await db.delete(sessions).where(eq(sessions.id, session.id)).returning({ id: sessions.id });
       if (!deleted.length) return reply.code(401).send({ error: "invalid_refresh_token" });

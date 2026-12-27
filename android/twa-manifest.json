@@ -1,0 +1,62 @@
+{
+  "packageId": "com.threepandalabs.prosvault",
+  "host": "prosvault.3pandalabs.com",
+  "name": "ProsVault",
+  "launcherName": "ProsVault",
+  "display": "standalone",
+  "themeColor": "#4F46E5",
+  "themeColorDark": "#4F46E5",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#E5E7EB",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#4F46E5",
+  "enableNotifications": false,
+  "startUrl": "/?source=twa",
+  "iconUrl": "https://prosvault.3pandalabs.com/icons/icon-512.png",
+  "maskableIconUrl": "https://prosvault.3pandalabs.com/icons/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./upload.jks",
+    "alias": "upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Post a job",
+      "shortName": "Post a job",
+      "url": "/post?source=twa",
+      "chosenIconUrl": "https://prosvault.3pandalabs.com/icons/icon-192.png"
+    },
+    {
+      "name": "My jobs and leads",
+      "shortName": "Dashboard",
+      "url": "/dashboard?source=twa",
+      "chosenIconUrl": "https://prosvault.3pandalabs.com/icons/icon-192.png"
+    },
+    {
+      "name": "Messages",
+      "shortName": "Messages",
+      "url": "/dashboard/messages?source=twa",
+      "chosenIconUrl": "https://prosvault.3pandalabs.com/icons/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://prosvault.3pandalabs.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

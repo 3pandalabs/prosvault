@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { proProfiles } from "../db/schema.js";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db, type Tx } from "../db/index.js";
+import { proProfiles, reviews } from "../db/schema.js";
 
 type ProRow = typeof proProfiles.$inferSelect;
 export type CategoryRef = { id: string; slug: string; name: string };
@@ -20,6 +20,18 @@ export function proTier(p: Pick<ProRow, "ratingAvg" | "ratingCount" | "responded
 export async function proByUser(userId: string): Promise<ProRow | null> {
   const [p] = await db.select().from(proProfiles).where(eq(proProfiles.userId, userId)).limit(1);
   return p ?? null;
+}
+
+/** Recompute a pro's denormalised rating from its visible review rows. */
+export async function recomputeRating(tx: Tx, proId: string): Promise<void> {
+  const [agg] = await tx
+    .select({ avg: sql<number>`coalesce(avg(${reviews.stars}), 0)`, count: sql<number>`count(*)` })
+    .from(reviews)
+    .where(and(eq(reviews.proId, proId), isNull(reviews.hiddenAt)));
+  await tx
+    .update(proProfiles)
+    .set({ ratingAvg: Number(agg.avg), ratingCount: Number(agg.count), updatedAt: sql`now()` })
+    .where(eq(proProfiles.id, proId));
 }
 
 /** Public card/profile: no wallet, no contact details. */

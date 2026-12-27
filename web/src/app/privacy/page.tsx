@@ -109,6 +109,11 @@ export default function PrivacyPage() {
             your profile and anonymise your contact details promptly. Some records (for example reviews, or data we must
             keep for legal, tax or fraud-prevention reasons) may be retained in anonymised or minimal form.
           </p>
+          <p>
+            If you report someone, we keep the report and a copy of what was reported, and the people reviewing it can see both
+            accounts. We don&apos;t tell the other person who reported them. If you share your exact location to find nearby pros, we
+            keep it with that job or pro profile and never show it to other users. We erase it when you delete your account.
+          </p>
         </section>
 
         <section className="space-y-3">

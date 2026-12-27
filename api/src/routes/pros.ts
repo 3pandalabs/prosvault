@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { autoQuoteRules, categories, proCategories, proProfiles, reviews, savedPros, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
+import { notBlocked } from "../lib/blocks.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
 import { type CategoryRef, proByUser, proOwnerView, proPublicView } from "../lib/pros.js";
 import { settleReferralsForNewPro } from "../lib/referral.js";
@@ -242,6 +243,8 @@ export async function proRoutes(fastify: FastifyInstance) {
     async (req) => {
       const { country, category, city, q, verifiedOnly, limit, offset } = req.query;
       const conds = [eq(proProfiles.country, country), eq(proProfiles.status, "active")];
+      // Optional auth: signed-in callers don't see pros they blocked, or who blocked them.
+      if (req.userId) conds.push(notBlocked(proProfiles.userId, req.userId));
       if (city) conds.push(ilike(proProfiles.city, city));
       if (q) conds.push(ilike(proProfiles.businessName, `%${q}%`));
       if (verifiedOnly) conds.push(eq(proProfiles.verification, "verified"));
@@ -280,10 +283,12 @@ export async function proRoutes(fastify: FastifyInstance) {
   app.get("/pros/:id", { schema: { params: z.object({ id: UUID }) } }, async (req) => {
     const [pro] = await db.select().from(proProfiles).where(eq(proProfiles.id, req.params.id)).limit(1);
     if (!pro) throw notFound("pro");
+    const [owner] = await db.select({ deletedAt: users.deletedAt, suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, pro.userId)).limit(1);
+    if (owner?.deletedAt || owner?.suspendedAt) throw notFound("pro");
     const recent = await db
       .select({ id: reviews.id, stars: reviews.stars, comment: reviews.comment, proReply: reviews.proReply, createdAt: reviews.createdAt })
       .from(reviews)
-      .where(eq(reviews.proId, pro.id))
+      .where(and(eq(reviews.proId, pro.id), isNull(reviews.hiddenAt)))
       .orderBy(desc(reviews.createdAt))
       .limit(20);
     return {
@@ -314,7 +319,8 @@ export async function proRoutes(fastify: FastifyInstance) {
       .select({ pro: proProfiles })
       .from(savedPros)
       .innerJoin(proProfiles, eq(proProfiles.id, savedPros.proId))
-      .where(eq(savedPros.userId, req.userId!))
+      .innerJoin(users, eq(users.id, proProfiles.userId))
+      .where(and(eq(savedPros.userId, req.userId!), isNull(users.suspendedAt)))
       .orderBy(desc(savedPros.createdAt))
       .limit(200);
     const catMap = await categoriesByProIds(rows.map((r) => r.pro.id));

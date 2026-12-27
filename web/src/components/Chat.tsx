@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Send, X } from "lucide-react";
 import { api, type ChatMessage, errorMessage } from "@/lib/api";
+import { unblockUser } from "@/lib/safetyApi";
+import { SafetyActions } from "./SafetyActions";
 import { Alert, Button, Input } from "./ui";
 
 // A chat panel (modal) reused wherever a customer and a pro talk about a job.
@@ -31,6 +33,7 @@ export function Chat({
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [block, setBlock] = useState<{ blocked: boolean; blockId: string | null }>({ blocked: false, blockId: null });
   const lastSeqRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -75,6 +78,7 @@ export function Chat({
         if (cancelled) return;
         if (initial) setMessages(r.messages);
         else merge(r.messages);
+        setBlock({ blocked: r.blocked ?? false, blockId: r.blockId ?? null });
         const maxSeq = r.messages.reduce((m, x) => Math.max(m, x.seq), lastSeqRef.current);
         if (maxSeq > lastSeqRef.current) {
           lastSeqRef.current = maxSeq;
@@ -102,6 +106,23 @@ export function Chat({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
+
+  // Re-read after blocking or unblocking, without waiting for the next poll.
+  async function refreshBlock() {
+    if (!convId) return;
+    const r = await api.conversationMessages(convId, lastSeqRef.current || undefined).catch(() => null);
+    if (r) setBlock({ blocked: r.blocked ?? false, blockId: r.blockId ?? null });
+  }
+
+  async function unblock() {
+    if (!block.blockId) return;
+    try {
+      await unblockUser(block.blockId);
+      await refreshBlock();
+    } catch (e) {
+      setErr(errorMessage(e));
+    }
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -132,6 +153,11 @@ export function Chat({
           <div className="min-w-0">
             <p className="truncate font-medium">{title ?? "Messages"}</p>
           </div>
+          {convId && !block.blocked && (
+            <span className="ml-auto mr-3 shrink-0">
+              <SafetyActions block={{ conversationId: convId }} onBlocked={refreshBlock} />
+            </span>
+          )}
           <button aria-label="Close" onClick={onClose} className="rounded-lg p-1 text-fg-muted hover:bg-bg-subtle">
             <X className="h-5 w-5" />
           </button>
@@ -146,7 +172,7 @@ export function Chat({
             <p className="py-8 text-center text-sm text-fg-muted">No messages yet. Say hello.</p>
           ) : (
             messages.map((m) => (
-              <div key={m.id} className={m.fromMe ? "flex justify-end" : "flex justify-start"}>
+              <div key={m.id} className={m.fromMe ? "flex justify-end" : "flex items-center justify-start gap-2"}>
                 <div
                   className={
                     m.fromMe
@@ -159,6 +185,7 @@ export function Chat({
                     {new Date(m.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                   </p>
                 </div>
+                {!m.fromMe && <SafetyActions compact report={{ targetType: "message", targetId: m.id }} />}
               </div>
             ))
           )}
@@ -166,7 +193,17 @@ export function Chat({
 
         {err && <div className="px-4 pb-2"><Alert>{err}</Alert></div>}
 
-        <form onSubmit={send} className="flex items-center gap-2 border-t border-line p-3">
+        {block.blocked && (
+          <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm text-fg-muted">
+            <span>{block.blockId ? "You blocked this person." : "You can't message this person."}</span>
+            {block.blockId && (
+              <Button size="sm" variant="outline" onClick={unblock}>
+                Unblock
+              </Button>
+            )}
+          </div>
+        )}
+        <form onSubmit={send} hidden={block.blocked} className="flex items-center gap-2 border-t border-line p-3">
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}

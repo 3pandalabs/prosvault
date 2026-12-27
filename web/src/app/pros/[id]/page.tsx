@@ -7,6 +7,7 @@ import { Award, BadgeCheck, MapPin } from "lucide-react";
 import { Badge, Button, Card, Stars } from "@/components/ui";
 import { BookProPanel } from "@/components/BookProPanel";
 import { ProPhoto } from "@/components/ProPhoto";
+import { SafetyActions } from "@/components/SafetyActions";
 import { SaveProButton } from "@/components/SaveProButton";
 import { getProServer } from "@/lib/apiServer";
 
@@ -84,6 +85,9 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
         {pro.serviceAreas.length > 0 && (
           <p className="mt-3 text-sm text-fg-muted">Serves: {pro.serviceAreas.join(", ")}</p>
         )}
+        <div className="mt-4">
+          <SafetyActions report={{ targetType: "pro", targetId: pro.id }} block={{ proId: pro.id }} ownProId={pro.id} />
+        </div>
       </Card>
 
       {pro.verified && (
@@ -126,7 +130,10 @@ export default async function ProProfilePage({ params }: { params: Promise<{ id:
                   <span className="font-medium">{pro.businessName} replied:</span> {r.proReply}
                 </div>
               )}
-              <p className="mt-2 text-xs text-fg-muted">{new Date(r.createdAt).toLocaleDateString()}</p>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <p className="text-xs text-fg-muted">{new Date(r.createdAt).toLocaleDateString()}</p>
+                <SafetyActions report={{ targetType: "review", targetId: r.id }} />
+              </div>
             </Card>
           ))}
         </div>

@@ -1,12 +1,15 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { requireAuth } from "../auth/plugin.js";
+import { markUserSuspended, requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
-import { LEAD_REFUND_REASONS, leads, proProfiles, users } from "../db/schema.js";
-import { conflict, notFound } from "../lib/errors.js";
+import { LEAD_REFUND_REASONS, leads, messages, proProfiles, REPORT_STATUSES, reports, reviews, serviceRequests, users } from "../db/schema.js";
+import { leaveMarketplace } from "../lib/closeAccount.js";
+import { conflict, invalid, notFound } from "../lib/errors.js";
 import { refundLeadTx, sweepGhostedLeads } from "../lib/leadRefund.js";
+import { recomputeRating } from "../lib/pros.js";
 import { presignGet } from "../lib/r2.js";
 import { num, ratio } from "../lib/stats.js";
 
@@ -324,6 +327,112 @@ export async function adminRoutes(fastify: FastifyInstance) {
       return sweepGhostedLeads(req.body?.hours);
     },
   );
+
+  // Moderation queue: reports from users, newest first.
+  app.get(
+    "/admin/reports",
+    { preHandler: guard, schema: { querystring: z.object({ status: z.enum(REPORT_STATUSES).default("open") }) } },
+    async (req) => {
+      const reporter = alias(users, "reporter");
+      const reported = alias(users, "reported");
+      const rows = await db
+        .select({ r: reports, reporter, reported })
+        .from(reports)
+        .innerJoin(reporter, eq(reporter.id, reports.reporterId))
+        .leftJoin(reported, eq(reported.id, reports.reportedUserId))
+        .where(eq(reports.status, req.query.status))
+        .orderBy(desc(reports.createdAt))
+        .limit(100);
+      return {
+        reports: rows.map(({ r, reporter: by, reported: who }) => ({
+          id: r.id,
+          targetType: r.targetType,
+          targetId: r.targetId,
+          reason: r.reason,
+          details: r.details,
+          contentSnapshot: r.contentSnapshot,
+          status: r.status,
+          reviewNote: r.reviewNote,
+          reviewedAt: r.reviewedAt?.toISOString() ?? null,
+          createdAt: r.createdAt.toISOString(),
+          reporter: { id: by.id, email: by.email, displayName: by.displayName },
+          reportedUser: who ? { id: who.id, email: who.email, displayName: who.displayName, suspended: who.suspendedAt !== null } : null,
+        })),
+      };
+    },
+  );
+
+  // Close a report, optionally acting on it. Closes every open report on the same
+  // target, since the decision is about the target.
+  app.post(
+    "/admin/reports/:id/resolve",
+    {
+      preHandler: guard,
+      schema: {
+        params: z.object({ id: UUID }),
+        body: z.object({
+          status: z.enum(["reviewed", "dismissed"]),
+          action: z.enum(["none", "remove_content", "suspend_user"]).default("none"),
+          note: z.string().trim().max(1000).optional(),
+        }),
+      },
+    },
+    async (req) => {
+      const { status, action, note } = req.body;
+      if (status === "dismissed" && action !== "none") throw invalid("dismissed_takes_no_action");
+      const suspendedId = await db.transaction(async (tx) => {
+        const [r] = await tx.select().from(reports).where(eq(reports.id, req.params.id)).for("update").limit(1);
+        if (!r) throw notFound("report");
+        if (r.status !== "open") throw conflict("report_already_resolved");
+
+        if (action === "remove_content") {
+          if (r.targetType === "message") {
+            await tx.update(messages).set({ body: "Message removed by ProsVault" }).where(eq(messages.id, r.targetId));
+          } else if (r.targetType === "review") {
+            const [rev] = await tx.update(reviews).set({ hiddenAt: sql`now()` }).where(eq(reviews.id, r.targetId)).returning({ proId: reviews.proId });
+            if (rev) await recomputeRating(tx, rev.proId);
+          } else if (r.targetType === "request") {
+            await tx
+              .update(serviceRequests)
+              .set({ title: "Job removed by ProsVault", description: "", photoKeys: [], updatedAt: sql`now()` })
+              .where(eq(serviceRequests.id, r.targetId));
+            await tx
+              .update(serviceRequests)
+              .set({ status: "closed" })
+              .where(and(eq(serviceRequests.id, r.targetId), inArray(serviceRequests.status, ["open", "matched"])));
+          } else {
+            throw invalid("nothing_to_remove"); // a profile or booking: suspend the user instead
+          }
+        }
+        if (action === "suspend_user") {
+          if (!r.reportedUserId) throw invalid("no_reported_user");
+          const [u] = await tx.select({ isAdmin: users.isPlatformAdmin }).from(users).where(eq(users.id, r.reportedUserId)).limit(1);
+          if (u?.isAdmin) throw conflict("cannot_suspend_admin");
+          await tx.update(users).set({ suspendedAt: sql`now()` }).where(eq(users.id, r.reportedUserId));
+          await leaveMarketplace(tx, r.reportedUserId);
+        }
+        await tx
+          .update(reports)
+          .set({ status, reviewedBy: req.userId!, reviewedAt: sql`now()`, reviewNote: [action !== "none" ? action : "", note ?? ""].filter(Boolean).join(": ") || null })
+          .where(and(eq(reports.targetType, r.targetType), eq(reports.targetId, r.targetId), eq(reports.status, "open")));
+        return action === "suspend_user" ? r.reportedUserId : null;
+      });
+      if (suspendedId) markUserSuspended(suspendedId, true);
+      return { ok: true };
+    },
+  );
+
+  // Undo a suspension. Their pro profile stays paused until they reactivate it.
+  app.post("/admin/users/:id/unsuspend", { preHandler: guard, schema: { params: z.object({ id: UUID }) } }, async (req) => {
+    const [u] = await db
+      .update(users)
+      .set({ suspendedAt: null })
+      .where(and(eq(users.id, req.params.id), sql`${users.suspendedAt} is not null`))
+      .returning({ id: users.id });
+    if (!u) throw notFound("user");
+    markUserSuspended(u.id, false);
+    return { ok: true };
+  });
 }
 
 async function decide(proId: string, verification: "verified" | "rejected") {

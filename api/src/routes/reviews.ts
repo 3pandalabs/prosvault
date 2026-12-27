@@ -6,7 +6,7 @@ import { requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { proProfiles, reviews, serviceRequests } from "../db/schema.js";
 import { conflict, notFound } from "../lib/errors.js";
-import { proByUser } from "../lib/pros.js";
+import { proByUser, recomputeRating } from "../lib/pros.js";
 
 const UUID = z.string().uuid();
 
@@ -38,14 +38,10 @@ export async function reviewRoutes(fastify: FastifyInstance) {
           .returning();
         await tx.update(serviceRequests).set({ status: "closed", updatedAt: sql`now()` }).where(eq(serviceRequests.id, r.id));
 
-        // Recompute the pro's denormalised reputation from the review rows.
-        const [agg] = await tx
-          .select({ avg: sql<number>`coalesce(avg(${reviews.stars}), 0)`, count: sql<number>`count(*)` })
-          .from(reviews)
-          .where(eq(reviews.proId, r.hiredProId));
+        await recomputeRating(tx, r.hiredProId);
         await tx
           .update(proProfiles)
-          .set({ ratingAvg: Number(agg.avg), ratingCount: Number(agg.count), jobsCompleted: sql`${proProfiles.jobsCompleted} + 1`, updatedAt: sql`now()` })
+          .set({ jobsCompleted: sql`${proProfiles.jobsCompleted} + 1` })
           .where(eq(proProfiles.id, r.hiredProId));
         return review;
       });

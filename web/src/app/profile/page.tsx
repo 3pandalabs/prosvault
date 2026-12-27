@@ -188,6 +188,11 @@ export default function ProfilePage() {
             </Button>
           </Link>
         )}
+        <Link href="/blocked">
+          <Button variant="outline" size="sm">
+            Blocked people
+          </Button>
+        </Link>
         <Link href="/delete-account">
           <Button variant="ghost" size="sm" className="text-fg-muted">
             Delete account

@@ -5,7 +5,7 @@
 // requestChecksumCalculation: "WHEN_REQUIRED" (org checklist) — the AWS SDK v3
 // otherwise adds a CRC32 trailer header that R2's presigned PUT rejects.
 
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "../env.js";
 
@@ -38,4 +38,17 @@ export function presignGet(key: string): Promise<string> {
   return getSignedUrl(r2, new GetObjectCommand({ Bucket: env.R2_BUCKET, Key: key }), {
     expiresIn: GET_EXPIRY_SECONDS,
   });
+}
+
+/** Deletes every file a user uploaded (keys are `<purpose>/<userId>/...`). For account deletion. */
+export async function deleteUserUploads(userId: string): Promise<void> {
+  for (const purpose of ["portfolio", "job", "kyc"]) {
+    for (;;) {
+      const page = await r2.send(new ListObjectsV2Command({ Bucket: env.R2_BUCKET, Prefix: `${purpose}/${userId}/` }));
+      const objects = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []));
+      if (objects.length === 0) break;
+      const res = await r2.send(new DeleteObjectsCommand({ Bucket: env.R2_BUCKET, Delete: { Objects: objects, Quiet: true } }));
+      if (res.Errors?.length) throw new Error(`R2 refused to delete ${res.Errors.length} object(s)`);
+    }
+  }
 }

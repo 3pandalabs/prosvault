@@ -7,7 +7,7 @@ import { listProsForSitemap } from "@/lib/apiServer";
 // time (OpenNext-on-Workers has no ISR). If the API is unreachable the pro list is
 // skipped so the rest of the sitemap still serves.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const core = ["/", "/pros", "/post", "/services", "/login", "/signup", "/contact"];
+  const core = ["/", "/pros", "/post", "/services", "/login", "/signup", "/contact", "/community-rules", "/delete-account"];
   const coreEntries: MetadataRoute.Sitemap = core.map((path) => ({
     url: `${SITE_URL}${path}`,
     changeFrequency: "weekly",
