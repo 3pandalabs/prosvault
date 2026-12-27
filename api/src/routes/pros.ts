@@ -7,40 +7,15 @@ import { db } from "../db/index.js";
 import { autoQuoteRules, categories, proCategories, proProfiles, reviews, savedPros, users } from "../db/schema.js";
 import { assertEmailVerified } from "../lib/emailVerification.js";
 import { conflict, invalid, notFound } from "../lib/errors.js";
-import { isValidUsHandle, normalizeHandle, PAY_RAILS, type UsRail } from "../lib/paymentRail.js";
 import { type CategoryRef, proByUser, proOwnerView, proPublicView } from "../lib/pros.js";
 import { settleReferralsForNewPro } from "../lib/referral.js";
-import { UPI_VPA_RE } from "../lib/upi.js";
 
 const UUID = z.string().uuid();
 
-const payoutSchema = z.object({
-  payUpiVpa: z.string().trim().max(256).optional(),
-  payRail: z.enum(PAY_RAILS).optional(),
-  payHandle: z.string().trim().max(256).optional(),
-});
-
-// Validate the payout a pro set for their country. IN uses UPI; US uses a chosen
-// P2P rail + handle. Returns the normalized columns to persist (only the ones
-// provided). Throws VALIDATION on a bad handle.
-function validatePayout(country: "IN" | "US", b: z.infer<typeof payoutSchema>) {
-  const set: { payUpiVpa?: string | null; payRail?: UsRail | null; payHandle?: string | null } = {};
-  if (country === "IN") {
-    if (b.payUpiVpa !== undefined) {
-      const vpa = b.payUpiVpa.trim();
-      if (vpa && !UPI_VPA_RE.test(vpa)) throw invalid("invalid_upi_vpa");
-      set.payUpiVpa = vpa || null;
-    }
-  } else {
-    if (b.payRail !== undefined || b.payHandle !== undefined) {
-      if (!b.payRail || !b.payHandle) throw invalid("pay_rail_and_handle_required");
-      if (!isValidUsHandle(b.payRail, b.payHandle)) throw invalid("invalid_pay_handle");
-      set.payRail = b.payRail;
-      set.payHandle = normalizeHandle(b.payHandle);
-    }
-  }
-  return set;
-}
+// ProsVault does not collect payment details: customers and pros settle payment
+// between themselves. App builds from before that change still send payUpiVpa /
+// payRail / payHandle; the body schemas below don't list those keys, so Zod strips
+// them (any value, no 400) and nothing is stored. Don't make these schemas strict.
 
 async function resolveCategories(ids: string[]): Promise<CategoryRef[]> {
   const unique = [...new Set(ids)];
@@ -69,18 +44,16 @@ export async function proRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAuth,
       schema: {
-        body: z
-          .object({
-            businessName: z.string().trim().min(2).max(120),
-            bio: z.string().trim().max(2000).optional(),
-            city: z.string().trim().min(1).max(120),
-            serviceAreas: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
-            categoryIds: z.array(UUID).min(1).max(20),
-            baseLat: z.number().min(-90).max(90).optional(),
-            baseLng: z.number().min(-180).max(180).optional(),
-            serviceRadiusKm: z.number().int().min(1).max(500).optional(),
-          })
-          .merge(payoutSchema),
+        body: z.object({
+          businessName: z.string().trim().min(2).max(120),
+          bio: z.string().trim().max(2000).optional(),
+          city: z.string().trim().min(1).max(120),
+          serviceAreas: z.array(z.string().trim().min(1).max(40)).max(50).default([]),
+          categoryIds: z.array(UUID).min(1).max(20),
+          baseLat: z.number().min(-90).max(90).optional(),
+          baseLng: z.number().min(-180).max(180).optional(),
+          serviceRadiusKm: z.number().int().min(1).max(500).optional(),
+        }),
       },
     },
     async (req, reply) => {
@@ -89,7 +62,6 @@ export async function proRoutes(fastify: FastifyInstance) {
       const [u] = await db.select({ country: users.country }).from(users).where(eq(users.id, req.userId!)).limit(1);
       if (!u) throw notFound("account");
       const cats = await resolveCategories(req.body.categoryIds);
-      const payout = validatePayout(u.country, req.body);
 
       const pro = await db.transaction(async (tx) => {
         const [p] = await tx
@@ -104,7 +76,6 @@ export async function proRoutes(fastify: FastifyInstance) {
             baseLat: req.body.baseLat ?? null,
             baseLng: req.body.baseLng ?? null,
             serviceRadiusKm: req.body.serviceRadiusKm ?? null,
-            ...payout,
           })
           .returning();
         await tx.insert(proCategories).values(cats.map((c) => ({ proId: p.id, categoryId: c.id })));
@@ -128,19 +99,17 @@ export async function proRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAuth,
       schema: {
-        body: z
-          .object({
-            businessName: z.string().trim().min(2).max(120).optional(),
-            bio: z.string().trim().max(2000).optional(),
-            city: z.string().trim().min(1).max(120).optional(),
-            serviceAreas: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
-            categoryIds: z.array(UUID).min(1).max(20).optional(),
-            status: z.enum(["active", "paused"]).optional(),
-            baseLat: z.number().min(-90).max(90).nullable().optional(),
-            baseLng: z.number().min(-180).max(180).nullable().optional(),
-            serviceRadiusKm: z.number().int().min(1).max(500).nullable().optional(),
-          })
-          .merge(payoutSchema),
+        body: z.object({
+          businessName: z.string().trim().min(2).max(120).optional(),
+          bio: z.string().trim().max(2000).optional(),
+          city: z.string().trim().min(1).max(120).optional(),
+          serviceAreas: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+          categoryIds: z.array(UUID).min(1).max(20).optional(),
+          status: z.enum(["active", "paused"]).optional(),
+          baseLat: z.number().min(-90).max(90).nullable().optional(),
+          baseLng: z.number().min(-180).max(180).nullable().optional(),
+          serviceRadiusKm: z.number().int().min(1).max(500).nullable().optional(),
+        }),
       },
     },
     async (req) => {
@@ -148,9 +117,8 @@ export async function proRoutes(fastify: FastifyInstance) {
       if (!pro) throw notFound("pro_profile");
       const b = req.body;
       const cats = b.categoryIds ? await resolveCategories(b.categoryIds) : null;
-      const payout = validatePayout(pro.country, b);
 
-      const set: Partial<typeof proProfiles.$inferInsert> = { ...payout, updatedAt: sql`now()` as unknown as Date };
+      const set: Partial<typeof proProfiles.$inferInsert> = { updatedAt: sql`now()` as unknown as Date };
       if (b.businessName !== undefined) set.businessName = b.businessName;
       if (b.bio !== undefined) set.bio = b.bio;
       if (b.city !== undefined) set.city = b.city;

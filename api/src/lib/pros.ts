@@ -22,7 +22,7 @@ export async function proByUser(userId: string): Promise<ProRow | null> {
   return p ?? null;
 }
 
-/** Public card/profile: no payout handles, no wallet. */
+/** Public card/profile: no wallet, no contact details. */
 export function proPublicView(p: ProRow, categories: CategoryRef[]) {
   return {
     id: p.id,
@@ -42,14 +42,16 @@ export function proPublicView(p: ProRow, categories: CategoryRef[]) {
   };
 }
 
-/** Owner view: adds payout + wallet + verification status (the pro's own data). */
+/** Owner view: adds wallet + verification status (the pro's own data). */
 export function proOwnerView(p: ProRow, categories: CategoryRef[]) {
   return {
     ...proPublicView(p, categories),
     verification: p.verification,
-    payUpiVpa: p.payUpiVpa,
-    payRail: p.payRail,
-    payHandle: p.payHandle,
+    // Always null: ProsVault no longer collects or shows payment details. The keys
+    // stay for app builds that still read them; never return the old column values.
+    payUpiVpa: null,
+    payRail: null,
+    payHandle: null,
     walletBalanceMinor: p.walletBalanceMinor,
     serviceRadiusKm: p.serviceRadiusKm,
     baseLat: p.baseLat,

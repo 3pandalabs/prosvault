@@ -170,8 +170,8 @@ export const proProfiles = pgTable(
     baseLat: doublePrecision("base_lat"),
     baseLng: doublePrecision("base_lng"),
     serviceRadiusKm: integer("service_radius_km"),
-    // Payout handles the CUSTOMER uses to pay this pro directly (lib/paymentRail.ts).
-    // IN: payUpiVpa. US: (payRail, payHandle). Null until the pro sets one.
+    // UNUSED since 2026-12: ProsVault no longer collects payment details. Nothing
+    // reads or writes these; the columns (and any old values) await a cleanup decision.
     payUpiVpa: text("pay_upi_vpa"),
     payRail: text("pay_rail", { enum: ["venmo", "zelle", "cashapp", "paypal"] }),
     payHandle: text("pay_handle"),
@@ -258,8 +258,8 @@ export const savedPros = pgTable(
 //     at qualification if they already have one, else deferred until they create
 //     a pro profile (settleReferralsForNewPro handles both orderings).
 // Amounts are snapshotted in minor units in the paying side's own currency. While
-// PAYMENTS_ENABLED is off the credit simply sits in the wallet (free leads once
-// payments flip on); the ledger entries are real either way (lib/referral.ts).
+// PAYMENTS_ENABLED is off no credit is granted: a referral still qualifies, with
+// zero rewards and both legs settled (lib/referral.ts).
 // ---------------------------------------------------------------------------
 
 export const REFERRAL_STATUSES = ["pending", "qualified"] as const;
@@ -485,11 +485,11 @@ export const autoQuoteRules = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Scheduling + no-custody booking (B3, TaskRabbit-style). A pro publishes a weekly
+// Scheduling + booking (B3, TaskRabbit-style). A pro publishes a weekly
 // availability (recurring windows, interpreted in the pro's timezone) and booking
 // settings; a customer picks a slot and books it. The service payment stays
 // NO-CUSTODY: a confirmed booking surfaces the pro's own UPI/P2P payout so the
-// customer pays them directly (lib/paymentRail.ts) — ProsVault never holds it.
+// customer pays them directly, however they agree; ProsVault is not involved.
 // ---------------------------------------------------------------------------
 
 // Per-pro booking configuration (one row per pro; absent/disabled = not bookable).

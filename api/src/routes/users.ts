@@ -5,6 +5,7 @@ import { z } from "zod";
 import { markUserDeleted, requireAuth } from "../auth/plugin.js";
 import { db } from "../db/index.js";
 import { proProfiles, pushTokens, sessions, users } from "../db/schema.js";
+import { env } from "../env.js";
 import { invalid, notFound } from "../lib/errors.js";
 import { isExpoPushToken } from "../lib/push.js";
 import { userView } from "../lib/users.js";
@@ -18,7 +19,8 @@ export async function userRoutes(fastify: FastifyInstance) {
     const [user] = await db.select().from(users).where(eq(users.id, req.userId!)).limit(1);
     if (!user || user.deletedAt) throw notFound("account");
     const [pro] = await db.select({ id: proProfiles.id, status: proProfiles.status }).from(proProfiles).where(eq(proProfiles.userId, user.id)).limit(1);
-    return { user: userView(user), pro: pro ?? null };
+    // paymentsEnabled lets clients hide wallet / lead-credit features while they are off.
+    return { user: userView(user), pro: pro ?? null, paymentsEnabled: env.PAYMENTS_ENABLED };
   });
 
   app.patch(

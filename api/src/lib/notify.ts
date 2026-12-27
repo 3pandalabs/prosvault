@@ -209,7 +209,7 @@ export function notifyQuoteAccepted(e: AcceptEvent, actorUserId: string, log: Lo
     if (!email) return;
     const body =
       `Good news — your quote on "${e.requestTitle}" was accepted. You've been hired!\n\n` +
-      `The customer can now contact you directly to arrange the work and payment (ProsVault never holds that money). ` +
+      `The customer can now contact you directly to arrange the work and agree how they will pay you (ProsVault is not involved in the payment). ` +
       `Open your quotes for the details.`;
     const url = `${env.WEB_ORIGIN}/dashboard/quotes`;
     const mail = actionMail(email, "Your quote was accepted — you've been hired", body, "View your quotes", url, "You're getting this because you quoted on this job on ProsVault.");
@@ -295,7 +295,7 @@ export function notifyNewBooking(e: NewBookingEvent, log: Log): void {
     const priceLine = e.priceText ? `\nPrice: ${e.priceText}` : "";
     const body =
       `You have a new booking request on ProsVault.\n\n${e.categoryName}\n${e.whenText}${priceLine}\n\n` +
-      `Open your bookings to confirm or decline. The customer pays you directly (ProsVault never holds that money).`;
+      `Open your bookings to confirm or decline. You and the customer agree how they will pay you (ProsVault is not involved in the payment).`;
     const url = `${env.WEB_ORIGIN}/dashboard/bookings`;
     const mail = actionMail(c.email, "New booking request", body, "View bookings", url, "You're getting this because a customer booked a slot with you on ProsVault.");
     const push: PushMessage = { title: "New booking request", body: `${e.categoryName} — ${e.whenText}`, data: { kind: "booking", bookingId: e.bookingId } };
@@ -325,7 +325,7 @@ export function notifyBookingDecision(e: BookingDecisionEvent, log: Log): void {
     const verb = e.status === "confirmed" ? "confirmed" : e.status === "declined" ? "declined" : "cancelled";
     const extra =
       e.status === "confirmed"
-        ? "\n\nOpen your bookings for how to pay them directly (ProsVault never holds that money)."
+        ? "\n\nAgree on how to pay with your pro and pay them directly. ProsVault is not involved in the payment."
         : "\n\nOpen your bookings to pick another time or pro.";
     const body = `${biz} ${verb} your booking for ${e.whenText}.${extra}`;
     const url = `${env.WEB_ORIGIN}/dashboard/bookings`;

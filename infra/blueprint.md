@@ -7,7 +7,7 @@ A local-services **lead marketplace** for India and the USA, modelled on Thumbta
 - **Customers** post a *job request* ("need a plumber in Koramangala this week"). Free, no account barrier beyond signup + email verify.
 - **Pros** (service professionals) create a pro profile, pick the categories and areas they serve, and receive matching requests as *leads*. They unlock a lead to see the customer's contact and then send a quote.
 
-The customer reviews quotes, picks a pro, and **pays the pro directly** (UPI in India, a P2P app in the US). ProsVault is a listing/intermediary — it never takes the service money.
+The customer reviews quotes, picks a pro, and **pays the pro directly**, however the two agree. ProsVault is a listing/intermediary: it never takes the service money and does not collect or show payment details.
 
 ## Why it works in India
 
